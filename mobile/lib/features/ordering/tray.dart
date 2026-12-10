@@ -58,7 +58,7 @@ class Tray extends ChangeNotifier {
   final Shop shop;
 
   /// True for a real shop: the menu comes from the API and the order is
-  /// sent to the backend, which does not charge for packaging.
+  /// sent to the backend.
   final bool live;
   Tray(this.shop, {this.live = false}) : menu = live ? const [] : sampleMenu;
   List<FoodItem> menu;
@@ -76,9 +76,11 @@ class Tray extends ChangeNotifier {
   int get count => _quantities.values.fold(0, (sum, value) => sum + value);
   num get subtotal =>
       items.fold<num>(0, (sum, item) => sum + item.price * quantity(item));
-  int get packaging => count == 0 || live ? 0 : 40;
+  // The API charges item totals only, so preview orders do the same.
+  int get packaging => 0;
   num get total => subtotal + packaging;
   void change(FoodItem item, int delta) {
+    if (!shop.isOpen && delta > 0) return;
     final next = (quantity(item) + delta).clamp(0, 20);
     if (next == 0) {
       _quantities.remove(item.id);

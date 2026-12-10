@@ -3,13 +3,15 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealmate/features/auth/auth_service.dart';
 import 'package:mealmate/features/auth/login_screen.dart';
 import 'package:mealmate/features/owner/owner_dashboard_screen.dart';
 
+import 'test_fonts.dart';
+
 void main() {
+  loadRealFonts();
   testWidgets('Owner preview, decisions, undo, history and exit work', (
     tester,
   ) async {
@@ -80,12 +82,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final font = FontLoader('Inter')
-      ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
-    await font.load();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await icons.load();
     final key = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(

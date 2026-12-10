@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealmate/features/auth/auth_service.dart';
 import 'package:mealmate/features/auth/owner_login_screen.dart';
@@ -17,7 +16,10 @@ import 'package:mealmate/features/ordering/tray.dart';
 import 'package:mealmate/features/owner/menu_management_screen.dart';
 import 'package:mealmate/features/owner/owner_dashboard_screen.dart';
 
+import 'test_fonts.dart';
+
 void main() {
+  loadRealFonts();
   Future<void> size(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 1100);
     tester.view.devicePixelRatio = 1;
@@ -75,12 +77,6 @@ void main() {
     await size(tester);
     final tray = Tray(mockShops.first);
     addTearDown(tray.dispose);
-    final font = FontLoader('Inter')
-      ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
-    await font.load();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await icons.load();
     final captureKey = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(
@@ -195,12 +191,6 @@ void main() {
     'New screens render at design width and narrow large-text width',
     (tester) async {
       await size(tester);
-      final font = FontLoader('Inter')
-        ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
-      await font.load();
-      final icons = FontLoader('MaterialIcons')
-        ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-      await icons.load();
       final screens = <String, Widget>{
         'menu-management': app(const MenuManagementScreen()),
         'student-profile': app(
