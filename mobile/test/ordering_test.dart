@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealmate/features/auth/auth_service.dart';
 import 'package:mealmate/features/home/models/shop.dart';
@@ -13,7 +12,10 @@ import 'package:mealmate/features/ordering/checkout_screen.dart';
 import 'package:mealmate/features/ordering/order_pages.dart';
 import 'package:mealmate/features/ordering/preview_orders.dart';
 
+import 'test_fonts.dart';
+
 void main() {
+  loadRealFonts();
   setUp(() => PreviewOrders.instance.reset());
   test('Tray computes totals, removes items, caps quantities, without an unsupported packaging fee', () {
     final tray = Tray(mockShops[1]);
@@ -67,12 +69,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final font = FontLoader('Inter')
-      ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
-    await font.load();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await icons.load();
     final tray = Tray(mockShops[1])..change(sampleMenu[0], 1);
     addTearDown(tray.dispose);
     AuthService.user = {'name': 'Pamal'};

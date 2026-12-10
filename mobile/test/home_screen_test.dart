@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mealmate/features/auth/auth_service.dart';
 import 'package:mealmate/features/home/home_screen.dart';
@@ -12,7 +11,10 @@ import 'package:mealmate/features/home/widgets/shop_card.dart';
 import 'package:mealmate/features/ordering/checkout_screen.dart';
 import 'package:mealmate/features/ordering/shop_menu_screen.dart';
 
+import 'test_fonts.dart';
+
 void main() {
+  loadRealFonts();
   testWidgets('Home to menu to checkout and back preserves the selected tray', (
     tester,
   ) async {
@@ -20,7 +22,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: HomeScreen(isPreview: true)));
+    await tester.pumpWidget(
+      const MaterialApp(home: HomeScreen(isPreview: true)),
+    );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Shan');
     await tester.pumpAndSettle();
@@ -66,7 +70,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      const MaterialApp(debugShowCheckedModeBanner: false, home: HomeScreen(isPreview: true)),
+      const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: HomeScreen(isPreview: true),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.byType(ShopCard), findsNWidgets(3));
@@ -108,12 +115,6 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     AuthService.user = {'name': 'Pamal'};
     addTearDown(AuthService.logout);
-    final font = FontLoader('Inter')
-      ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
-    await font.load();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await icons.load();
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(
