@@ -7,8 +7,14 @@ const db = require('../../config/db');
 const { requireAuth, requireRole } = require('../../middleware/auth');
 
 const { createClient } = require('@supabase/supabase-js');
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const BUCKET = 'avatars';
+
+// Created on first use, so the API still starts without Supabase settings.
+let storageClient;
+function avatars() {
+  storageClient ??= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+  return storageClient.storage.from(BUCKET);
+}
 
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
@@ -112,14 +118,13 @@ router.patch('/', requireAuth, requireRole('student'), handleUpload, async (req,
     let uploadedPath;
     if (req.file) {
       uploadedPath = `${req.user.id}/${Date.now()}${EXT[req.file.mimetype]}`;
-      const { error } = await supabase.storage
-        .from(BUCKET)
+      const { error } = await avatars()
         .upload(uploadedPath, req.file.buffer, { contentType: req.file.mimetype });
       if (error) {
         console.error(error);
         return fail(500, 'Could not upload image');
       }
-      add('profile_picture', supabase.storage.from(BUCKET).getPublicUrl(uploadedPath).data.publicUrl);
+      add('profile_picture', avatars().getPublicUrl(uploadedPath).data.publicUrl);
     }
 
     if (sets.length === 0) return fail(400, 'Nothing to update');
@@ -133,14 +138,14 @@ router.patch('/', requireAuth, requireRole('student'), handleUpload, async (req,
         values
       );
     } catch (e) {
-      if (uploadedPath) await supabase.storage.from(BUCKET).remove([uploadedPath]);
+      if (uploadedPath) await avatars().remove([uploadedPath]);
       throw e; 
     }
 
     // delete the previous picture
     if (uploadedPath && user.profile_picture) {
       const old = user.profile_picture.split(`/${BUCKET}/`)[1];
-      if (old) supabase.storage.from(BUCKET).remove([old]).catch(() => {});
+      if (old) avatars().remove([old]).catch(() => {});
     }
 
     res.json({ user: result.rows[0] });
