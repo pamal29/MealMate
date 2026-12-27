@@ -139,7 +139,11 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _live ? widget.tray.shop.location : 'Open till 7:00 PM',
+                    !widget.tray.shop.isOpen
+                        ? 'Not accepting orders right now'
+                        : _live
+                        ? widget.tray.shop.location
+                        : 'Open till 7:00 PM',
                     style: const TextStyle(
                       fontSize: 12,
                       color: HomeStyle.muted,
@@ -294,7 +298,9 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
     ),
   );
   Widget _food(FoodItem item) => GestureDetector(
-    onTap: () => showFoodItem(context, widget.tray, item),
+    onTap: widget.tray.shop.isOpen
+        ? () => showFoodItem(context, widget.tray, item)
+        : null,
     child: Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       padding: const EdgeInsets.all(16),
@@ -347,7 +353,9 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
                             foregroundColor: Colors.white,
                             padding: EdgeInsets.zero,
                           ),
-                          onPressed: () => widget.tray.change(item, 1),
+                          onPressed: widget.tray.shop.isOpen
+                              ? () => widget.tray.change(item, 1)
+                              : null,
                           icon: const Icon(Icons.add, size: 20),
                         ),
                       ),

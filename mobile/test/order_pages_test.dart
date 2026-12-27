@@ -13,7 +13,10 @@ import 'package:mealmate/features/ordering/preview_orders.dart';
 import 'package:mealmate/features/owner/food_editor_screen.dart';
 import 'package:mealmate/features/owner/shop_profile_screen.dart';
 
+import 'test_fonts.dart';
+
 void main() {
+  loadRealFonts();
   setUp(() => PreviewOrders.instance.reset());
   Future<void> setup(WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 1100);
@@ -36,10 +39,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('View Tray'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Place preview order (LKR 520)'));
+      await tester.tap(find.text('Place preview order (LKR 480)'));
       await tester.pumpAndSettle();
       expect(find.byType(OrderSuccessScreen), findsOneWidget);
-      expect(PreviewOrders.instance.orders.first.total, 520);
+      expect(PreviewOrders.instance.orders.first.total, 480);
       await tester.ensureVisible(find.text('Track My Order'));
       await tester.tap(find.text('Track My Order'));
       await tester.pumpAndSettle();
@@ -49,6 +52,8 @@ void main() {
         250,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Preview next status'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Preview next status'));
       await tester.pumpAndSettle();
       expect(PreviewOrders.instance.orders.first.status, OrderStatus.confirmed);
@@ -117,12 +122,6 @@ void main() {
 
   testWidgets('Seven screen previews and narrow layouts', (tester) async {
     await setup(tester);
-    final font = FontLoader('Inter')
-      ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
-    await font.load();
-    final icons = FontLoader('MaterialIcons')
-      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await icons.load();
     final order = PreviewOrders.instance.orders.first;
     final screens = <String, Widget>{
       'shop-profile': Scaffold(

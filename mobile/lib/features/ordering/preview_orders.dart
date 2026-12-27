@@ -26,7 +26,7 @@ class PreviewOrder {
     required this.lines,
     required this.status,
     required this.createdAt,
-    this.packaging = 40,
+    this.packaging = 0,
     this.serverId,
     this.pickupTime,
     this.serverTotal,
@@ -106,7 +106,6 @@ class PreviewOrders extends ChangeNotifier {
         lines: const [OrderLine('Vegetable Rice & Curry', 2, 400)],
         status: OrderStatus.rejected,
         createdAt: DateTime(2026, 10, 7, 13, 10),
-        packaging: 0,
       ),
       PreviewOrder(
         id: 'MM-1038',
@@ -120,6 +119,7 @@ class PreviewOrders extends ChangeNotifier {
   }
 
   PreviewOrder place(Tray tray) {
+    if (!tray.shop.isOpen) throw StateError('Shop is closed.');
     if (tray.count == 0) throw StateError('Cannot place an empty tray.');
     final order = PreviewOrder(
       id: 'MM-${_next++}',
