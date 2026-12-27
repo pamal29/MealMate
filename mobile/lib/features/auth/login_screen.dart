@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../admin/admin_dashboard_screen.dart';
 import '../home/home_screen.dart';
 import '../owner/owner_dashboard_screen.dart';
 import 'auth_service.dart';
@@ -59,9 +60,11 @@ Future<void> _submit() async {
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => role == 'shop_owner'
-            ? const OwnerDashboardScreen()
-            : const HomeScreen(),
+        builder: (_) => switch (role) {
+          'shop_owner' => const OwnerDashboardScreen(),
+          'admin' => const AdminDashboardScreen(),
+          _ => const HomeScreen(),
+        },
       ),
     );
   } on AuthException catch (e) {
@@ -490,6 +493,16 @@ Future<void> _submit() async {
                   ),
                 ),
           child: const Text('Preview shop-owner dashboard'),
+        ),
+        TextButton(
+          onPressed: _loading
+              ? null
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AdminDashboardScreen(isPreview: true),
+                  ),
+                ),
+          child: const Text('Preview admin dashboard'),
         ),
         const SizedBox(height: 12),
         Wrap(
