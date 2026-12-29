@@ -47,7 +47,7 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
     try {
       await widget.onLogin(_email.text.trim(), _password.text);
       if (AuthService.user?['role'] != 'shop_owner') {
-        AuthService.logout();
+        AuthService.signOut();
         throw const AuthException(
           'Use a shop-owner account here. Students can return to Student Login.',
         );

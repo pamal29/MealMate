@@ -17,6 +17,15 @@ class AuthService {
   static String? token;
   static Map<String, dynamic>? user;
 
+  /// Called after every sign-in, and when the user chooses to sign out.
+  static void Function()? onSignIn, onSignOut;
+
+  /// For a sign-out the user asked for; an expired session uses [logout].
+  static void signOut() {
+    logout();
+    onSignOut?.call();
+  }
+
   static void logout() {
     token = null;
     user = null;
@@ -101,6 +110,7 @@ class AuthService {
     }
     token = data['token'] as String;
     user = data['user'] as Map<String, dynamic>;
+    onSignIn?.call();
   }
 
   static Future<void> login(

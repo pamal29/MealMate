@@ -18,3 +18,12 @@ alter table users add column if not exists google_id text unique;
 alter table shops add column if not exists approval_status text not null
   default 'approved' check (approval_status in ('pending', 'approved', 'rejected'));
 alter table shops alter column approval_status set default 'pending';
+
+-- Push notifications
+create table if not exists devices (
+  installation_id text primary key,
+  user_id         uuid not null references users (id) on delete cascade,
+  updated_at      timestamptz not null default now()
+);
+create index if not exists devices_user_id_idx on devices (user_id);
+alter table devices enable row level security;

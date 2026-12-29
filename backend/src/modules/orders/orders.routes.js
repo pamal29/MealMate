@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../../config/db');
+const { pushToUser } = require('../../config/push');
 const { requireAuth, requireRole } = require('../../middleware/auth');
 const { createNotification , notifyOrderStatus} = require('../notifications/notifications.service');
 
@@ -48,7 +49,7 @@ router.post('/', requireAuth, requireRole('student'), async (req, res) => {
       await client.query('BEGIN');
 
       const shopRes = await client.query(
-        `SELECT id, is_open FROM shops
+        `SELECT id, is_open, owner_id FROM shops
          WHERE id = $1 AND approval_status = 'approved'`,
         [shop_id]
       );
@@ -99,6 +100,12 @@ router.post('/', requireAuth, requireRole('student'), async (req, res) => {
       }
 
       await client.query('COMMIT');
+      pushToUser(shopRes.rows[0].owner_id, {
+        type: 'new_order',
+        title: 'New order',
+        body: `You have a new order for LKR ${total}.`,
+        order_id: order.id,
+      });
       return res.status(201).json({ order });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -268,9 +275,10 @@ router.patch('/:id/status', requireAuth, requireRole('shop_owner'), async (req, 
     }
 
     const order = result.rows[0];
-    await notifyOrderStatus(client, order);
+    const notification = await notifyOrderStatus(client, order);
 
     await client.query('COMMIT');
+    if (notification) pushToUser(order.student_id, notification);
 
     const { student_id, ...orderForResponse } = order;
     res.json({ order: orderForResponse });
