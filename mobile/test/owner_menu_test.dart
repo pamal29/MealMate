@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mealmate/features/auth/auth_service.dart';
+import 'package:mealmate/features/home/widgets/category_chips.dart';
 import 'package:mealmate/features/owner/owner_dashboard_screen.dart';
 
 const _riceId = '11111111-1111-4111-8111-111111111111';
@@ -31,6 +32,7 @@ class _FakeShopApi {
       'name': 'Chicken Fried Rice',
       'description': 'Basmati, egg',
       'price': '480.50',
+      'category': 'Rice & Curry',
       'is_available': true,
     },
   ];
@@ -128,8 +130,18 @@ void main() {
     expect(find.text('Chicken Fried Rice'), findsOneWidget);
     expect(find.text('LKR 480.50'), findsOneWidget);
     expect(find.text('Preview · Changes are not published'), findsNothing);
-    // The backend has no categories yet, so the filter chips are hidden.
-    expect(find.text('Short Eats'), findsNothing);
+
+    // The row of categories scrolls sideways.
+    await tester.drag(find.byType(CategoryChips), const Offset(-150, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Short Eats'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chicken Fried Rice'), findsNothing);
+    await tester.drag(find.byType(CategoryChips), const Offset(150, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rice & Curry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chicken Fried Rice'), findsOneWidget);
   });
 
   testWidgets('availability switch saves to the API', (tester) async {
@@ -146,7 +158,7 @@ void main() {
     expect(find.text('• Out of Stock'), findsOneWidget);
   });
 
-  testWidgets('adds a new item without photo or category', (tester) async {
+  testWidgets('adds a new item with a category', (tester) async {
     final api = _FakeShopApi();
     await _pumpDashboard(tester, api);
     await _openMenu(tester);
@@ -154,16 +166,24 @@ void main() {
     await tester.tap(find.text('+ New Item'));
     await tester.pumpAndSettle();
     expect(find.text('Food image'), findsNothing);
-    expect(find.text('Food category *'), findsNothing);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Fish Bun');
     await tester.enterText(find.byType(TextFormField).at(1), 'Spicy fish');
     await tester.enterText(find.byType(TextFormField).at(2), '175');
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Short Eats').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save item'));
     await tester.pumpAndSettle();
 
     expect(api.sent('POST', '/api/menu'), [
-      {'name': 'Fish Bun', 'description': 'Spicy fish', 'price': 175},
+      {
+        'name': 'Fish Bun',
+        'description': 'Spicy fish',
+        'price': 175,
+        'category': 'Short Eats',
+      },
     ]);
     expect(find.text('Fish Bun added.'), findsOneWidget);
     expect(find.text('Fish Bun'), findsOneWidget);
@@ -206,6 +226,7 @@ void main() {
         'name': 'Chicken Fried Rice',
         'description': 'Basmati, egg',
         'price': 500,
+        'category': 'Rice & Curry',
         'is_available': true,
       },
     ]);

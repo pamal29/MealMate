@@ -2,6 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../home_style.dart';
 
+/// The categories a menu item can have, as the backend accepts them.
+const foodCategories = ['Rice & Curry', 'Short Eats', 'Beverages', 'Other'];
+
+/// Reads a category from the API; one this version does not know is "Other".
+String parseCategory(Object? value) =>
+    foodCategories.contains(value) ? value as String : 'Other';
+
 class CategoryChips extends StatelessWidget {
   final List<String> categories;
   final String selected;

@@ -76,7 +76,29 @@ test('owners can edit a menu item without wiping other fields', () => withServer
   assert.match(sql, /name = coalesce\(\$1, name\)/);
   assert.match(sql, /price = coalesce\(\$3, price\)/);
   assert.match(sql, /shop_id = \(select id from shops where owner_id = \$6\)/);
-  assert.deepEqual(values, [null, null, null, false, ITEM_ID, 'user-1']);
+  assert.deepEqual(values, [null, null, null, false, ITEM_ID, 'user-1', null]);
+}));
+
+test('menu items have one of the known categories', () => withServer(async (base) => {
+  const send = (method, path, body) => fetch(`${base}/menu${path}`, {
+    method,
+    headers: { Authorization: bearer('shop_owner'), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const added = async (body) => {
+    queries.length = 0;
+    assert.equal((await send('POST', '', { name: 'Tea', price: 50, ...body })).status, 201);
+    return queries.find(q => /insert into menu_items/i.test(q.sql)).values[4];
+  };
+  assert.equal(await added({ category: 'Beverages' }), 'Beverages');
+  assert.equal(await added({}), 'Other');
+
+  queries.length = 0;
+  assert.equal((await send('PUT', `/${ITEM_ID}`, { category: 'Short Eats' })).status, 200);
+  assert.equal(queries.find(q => /update menu_items/i.test(q.sql)).values[6], 'Short Eats');
+
+  assert.equal((await send('POST', '', { name: 'Tea', price: 50, category: 'Tea' })).status, 400);
+  assert.equal((await send('PUT', `/${ITEM_ID}`, { category: null })).status, 400);
 }));
 
 test('owners can delete a menu item', () => withServer(async (base) => {

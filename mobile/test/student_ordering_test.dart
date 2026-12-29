@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mealmate/features/auth/auth_service.dart';
 import 'package:mealmate/features/home/home_screen.dart';
+import 'package:mealmate/features/home/widgets/category_chips.dart';
 import 'package:mealmate/features/home/models/shop.dart';
 import 'package:mealmate/features/ordering/live_orders.dart';
 import 'package:mealmate/features/ordering/student_api.dart';
@@ -25,6 +26,9 @@ class _FakeStudentApi {
 
   /// Status of the second order, which the shop has already accepted.
   String shopStatus = 'accepted';
+
+  /// Menu items besides the Fish Bun.
+  List<Map<String, dynamic>> moreItems = [];
   final requests = <http.Request>[];
 
   http.Response _json(Object body, [int status = 200]) =>
@@ -54,7 +58,9 @@ class _FakeStudentApi {
             'name': 'Fish Bun',
             'description': 'Spicy fish',
             'price': '175.00',
+            'category': 'Short Eats',
           },
+          ...moreItems,
         ],
       });
     }
@@ -145,6 +151,36 @@ void main() {
   tearDown(() {
     AuthService.logout();
     StudentApi.client = null;
+  });
+
+  testWidgets('a menu can be filtered by the categories it uses', (
+    tester,
+  ) async {
+    _tallScreen(tester);
+    final api = _FakeStudentApi()
+      ..moreItems = [
+        {'id': 'tea', 'name': 'Iced Tea', 'price': 90, 'category': 'Beverages'},
+        {'id': 'x', 'name': 'Mystery', 'price': 10, 'category': 'Unknown'},
+      ];
+    StudentApi.client = api.client;
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Add Fish Bun'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Rice & Curry'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Beverages'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Add Iced Tea'), findsOneWidget);
+    expect(find.byTooltip('Add Fish Bun'), findsNothing);
+
+    // The row of categories scrolls sideways.
+    await tester.drag(find.byType(CategoryChips), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Other'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Add Mystery'), findsOneWidget);
   });
 
   testWidgets('home lists real shops instead of the samples', (tester) async {

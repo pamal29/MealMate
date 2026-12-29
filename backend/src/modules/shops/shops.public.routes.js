@@ -35,7 +35,7 @@ router.get('/:id', async (req, res, next) => {
   }
 
   const items = await db.query(
-    `select id, name, description, price
+    `select id, name, description, price, category
     from menu_items
     where shop_id = $1 and is_available = true
     order by name asc`,

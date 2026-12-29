@@ -91,7 +91,7 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
     row['name'] as String? ?? '',
     row['description'] as String? ?? '',
     num.tryParse('${row['price']}') ?? 0,
-    '',
+    parseCategory(row['category']),
     null,
     available: row['is_available'] != false,
     id: '${row['id']}',
@@ -109,6 +109,7 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
         name: dish.name,
         description: dish.description,
         price: dish.price,
+        category: dish.category,
         client: widget.client,
       );
       // New items start available; the add route does not take the flag.
@@ -125,6 +126,7 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
         name: dish.name,
         description: description,
         price: dish.price,
+        category: dish.category,
         isAvailable: dish.available,
         client: widget.client,
       );
@@ -259,19 +261,12 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
             ),
           ),
         ),
-        if (widget.isPreview) ...[
-          const SizedBox(height: 18),
-          CategoryChips(
-            categories: const [
-              'All',
-              'Rice & Curry',
-              'Short Eats',
-              'Beverages',
-            ],
-            selected: _category,
-            onSelected: (v) => setState(() => _category = v),
-          ),
-        ],
+        const SizedBox(height: 18),
+        CategoryChips(
+          categories: const ['All', ...foodCategories],
+          selected: _category,
+          onSelected: (v) => setState(() => _category = v),
+        ),
         const SizedBox(height: 22),
         Row(
           children: [

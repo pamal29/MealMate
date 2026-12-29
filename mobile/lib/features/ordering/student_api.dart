@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../auth/auth_service.dart';
 import '../home/models/shop.dart';
+import '../home/widgets/category_chips.dart';
 import 'tray.dart';
 
 /// Student browsing and ordering endpoints (`/api/shops`, `/api/orders`).
@@ -73,7 +74,7 @@ class StudentApi {
     '${json['id']}',
     json['name'] as String? ?? '',
     json['description'] as String? ?? '',
-    '',
+    parseCategory(json['category']),
     parsePrice(json['price']),
     null,
   );

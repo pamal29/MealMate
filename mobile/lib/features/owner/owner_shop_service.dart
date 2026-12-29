@@ -99,12 +99,18 @@ class OwnerShopService {
     required String name,
     required String description,
     required num price,
+    required String category,
     http.Client? client,
   }) async => _map(
     await _send(
       'POST',
       '/api/menu',
-      body: {'name': name, 'description': description, 'price': price},
+      body: {
+        'name': name,
+        'description': description,
+        'price': price,
+        'category': category,
+      },
       client: client,
     ),
   );
@@ -115,6 +121,7 @@ class OwnerShopService {
     String? name,
     String? description,
     num? price,
+    String? category,
     bool? isAvailable,
     http.Client? client,
   }) async => _map(
@@ -125,6 +132,7 @@ class OwnerShopService {
         'name': ?name,
         'description': ?description,
         'price': ?price,
+        'category': ?category,
         'is_available': ?isAvailable,
       },
       client: client,

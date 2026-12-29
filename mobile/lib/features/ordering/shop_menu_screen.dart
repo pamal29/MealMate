@@ -17,7 +17,7 @@ class ShopMenuScreen extends StatefulWidget {
 }
 
 class _ShopMenuScreenState extends State<ShopMenuScreen> {
-  String _category = 'Popular';
+  String _category = 'All';
   bool _favourite = false;
   bool _loading = false;
   String? _error;
@@ -44,6 +44,18 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  /// The categories this shop's menu uses.
+  List<String> get _categories => [
+    for (final c in foodCategories)
+      if (widget.tray.menu.any((item) => item.category == c)) c,
+  ];
+
+  /// The items to list. Shows everything if the chosen category is gone after
+  /// a reload.
+  Iterable<FoodItem> get _visible => _categories.contains(_category)
+      ? widget.tray.menu.where((item) => item.category == _category)
+      : widget.tray.menu;
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -166,16 +178,10 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
                 ],
               ),
             ),
-            // Live menu items have no category yet.
-            if (!_live) ...[
+            if (_categories.length > 1) ...[
               CategoryChips(
-                categories: const [
-                  'Popular',
-                  'Rice & Curry',
-                  'Short Eats',
-                  'Beverages',
-                ],
-                selected: _category,
+                categories: ['All', ..._categories],
+                selected: _categories.contains(_category) ? _category : 'All',
                 onSelected: (category) => setState(() => _category = category),
               ),
               const SizedBox(height: 20),
@@ -206,20 +212,7 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
                   ),
                 ),
               ),
-            if (_category == 'Beverages')
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(
-                  child: Text(
-                    'No beverages available yet.',
-                    style: TextStyle(color: HomeStyle.muted),
-                  ),
-                ),
-              ),
-            for (final item in widget.tray.menu.where(
-              (item) => _category == 'Popular' || item.category == _category,
-            ))
-              _food(item),
+            for (final item in _visible) _food(item),
             const SizedBox(height: 24),
           ],
         ),
