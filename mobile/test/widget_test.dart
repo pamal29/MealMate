@@ -11,13 +11,19 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     Future<void> Function(String, String)? login,
+    Future<bool> Function()? google,
   }) async {
     tester.view.physicalSize = const Size(390, 886);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      MaterialApp(home: LoginScreen(onLogin: login ?? (_, _) async {})),
+      MaterialApp(
+        home: LoginScreen(
+          onLogin: login ?? (_, _) async {},
+          onGoogleLogin: google ?? () async => false,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -49,6 +55,30 @@ void main() {
     expect(find.text('Enter a valid email address.'), findsOneWidget);
     expect(find.text('Enter your password.'), findsOneWidget);
     expect(calls, 0);
+  });
+
+  testWidgets('Google sign-in needs no form, and can be backed out of', (
+    tester,
+  ) async {
+    Future<bool> Function() result = () async => false;
+    await mount(tester, google: () => result());
+    Future<void> tap() async {
+      final button = find.text('Continue with Student Google');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await tap();
+    expect(find.text('Welcome back'), findsOneWidget);
+
+    result = () async => throw const AuthException('Google says no');
+    await tap();
+    expect(find.text('Google says no'), findsOneWidget);
+
+    result = () async => true;
+    await tap();
+    expect(find.byType(HomeScreen), findsOneWidget);
   });
 
   testWidgets('Password visibility can be toggled', (tester) async {

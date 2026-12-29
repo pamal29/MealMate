@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../home/home_style.dart';
 import '../owner/owner_dashboard_screen.dart';
 import 'auth_service.dart';
+import 'forgot_password_screen.dart';
 
 class OwnerLoginScreen extends StatefulWidget {
   const OwnerLoginScreen({super.key, this.onLogin = AuthService.login});
@@ -169,10 +170,8 @@ class _OwnerLoginScreenState extends State<OwnerLoginScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () => _info(
-                              'Password recovery',
-                              'Password recovery is not connected yet. Contact your shop administrator.',
-                            ),
+                            onPressed: () =>
+                                ForgotPasswordScreen.open(context, _email.text),
                             child: const Text('Forgot password?'),
                           ),
                         ),

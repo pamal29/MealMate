@@ -162,7 +162,7 @@ class CheckoutScreen extends StatelessWidget {
                         const SizedBox(height: 16),
                         _amount('Subtotal', tray.subtotal),
                         const SizedBox(height: 10),
-                        if (!tray.live)
+                        if (tray.packaging > 0)
                           _amount('Campus Packaging', tray.packaging),
                         const Divider(height: 24, color: HomeStyle.border),
                         Row(
@@ -366,7 +366,10 @@ class _PlaceOrderButtonState extends State<_PlaceOrderButton> {
           ),
         ),
       FilledButton(
-        onPressed: widget.tray.count == 0 || _placing ? null : _place,
+        onPressed:
+            widget.tray.count == 0 || !widget.tray.shop.isOpen || _placing
+            ? null
+            : _place,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
@@ -376,6 +379,8 @@ class _PlaceOrderButtonState extends State<_PlaceOrderButton> {
                 child: Text(
                   _placing
                       ? 'Placing order...'
+                      : !widget.tray.shop.isOpen
+                      ? 'Shop is closed'
                       : widget.tray.live
                       ? 'Place order (LKR ${money(widget.tray.total)})'
                       : 'Place preview order (LKR ${widget.tray.total})',
