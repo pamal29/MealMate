@@ -56,12 +56,24 @@ class NotificationsService {
   static Future<void> markRead(String id, {http.Client? client}) =>
       _send('PATCH', '/api/notifications/$id/read', client: client);
 
+  /// Sends this app's Firebase installation ID, so the backend can alert it.
+  static Future<void> registerDevice(
+    String installationId, {
+    http.Client? client,
+  }) => _send(
+    'POST',
+    '/api/notifications/devices',
+    body: {'installation_id': installationId},
+    client: client,
+  );
+
   static const _unexpected =
       'The server returned an unexpected response. Please try again.';
 
   static Future<Map<String, dynamic>> _send(
     String method,
     String path, {
+    Map<String, dynamic>? body,
     http.Client? client,
   }) async {
     final bearer = AuthService.token;
@@ -79,12 +91,15 @@ class NotificationsService {
     final transport = client ?? http.Client();
     try {
       final uri = Uri.parse('$base$path');
-      final headers = {'Authorization': 'Bearer $bearer'};
-      final response =
-          await (method == 'PATCH'
-                  ? transport.patch(uri, headers: headers)
-                  : transport.get(uri, headers: headers))
-              .timeout(const Duration(seconds: 20));
+      final headers = {
+        'Authorization': 'Bearer $bearer',
+        if (body != null) 'Content-Type': 'application/json',
+      };
+      final response = await (switch (method) {
+        'PATCH' => transport.patch(uri, headers: headers),
+        'POST' => transport.post(uri, headers: headers, body: jsonEncode(body)),
+        _ => transport.get(uri, headers: headers),
+      }).timeout(const Duration(seconds: 20));
       if (response.statusCode == 401) {
         AuthService.logout();
         throw const NotificationsException(

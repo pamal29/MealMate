@@ -99,6 +99,14 @@ create table notifications (
 );
 create index notifications_user_id_idx on notifications (user_id, created_at desc);
 
+-- Phones that get push notifications, one row per signed-in phone.
+create table devices (
+  installation_id text primary key,
+  user_id         uuid not null references users (id) on delete cascade,
+  updated_at      timestamptz not null default now()
+);
+create index devices_user_id_idx on devices (user_id);
+
 -- Supabase also serves tables over its own public API. Row level security with
 -- no policies blocks that; the backend connects as the owner and is unaffected.
 alter table users enable row level security;
@@ -108,5 +116,6 @@ alter table menu_items enable row level security;
 alter table orders enable row level security;
 alter table order_items enable row level security;
 alter table notifications enable row level security;
+alter table devices enable row level security;
 
 commit;

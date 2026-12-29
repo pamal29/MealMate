@@ -18,6 +18,22 @@ router.get('/', requireAuth, async (req, res) => {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Links this phone to the signed-in user, taking it over from any earlier one.
+router.post('/devices', requireAuth, async (req, res) => {
+  const id = req.body?.installation_id;
+  if (typeof id !== 'string' || !id || id.length > 200) {
+    return res.status(400).json({ message: 'A valid installation_id is required' });
+  }
+  await db.query(
+    `insert into devices (installation_id, user_id)
+     values ($1, $2)
+     on conflict (installation_id) do update
+       set user_id = excluded.user_id, updated_at = now()`,
+    [id, req.user.id]
+  );
+  res.status(201).json({ message: 'Device registered' });
+});
+
 router.patch('/:id/read', requireAuth, async (req, res) => {
   const { id } = req.params;
   if (!UUID_RE.test(id)) {
