@@ -6,6 +6,7 @@ import '../admin/admin_dashboard_screen.dart';
 import '../home/home_screen.dart';
 import '../owner/owner_dashboard_screen.dart';
 import 'auth_service.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import 'owner_login_screen.dart';
 
@@ -331,7 +332,7 @@ Future<void> _submit() async {
                 ),
                 _link(
                   'Forgot password?',
-                  () => _unavailable('Password recovery'),
+                  () => ForgotPasswordScreen.open(context, _email.text),
                 ),
               ],
             ),

@@ -23,6 +23,15 @@ create table users (
   created_at      timestamptz not null default now()
 );
 
+-- At most one password reset code per user; only its hash is stored.
+create table password_reset_codes (
+  user_id    uuid primary key references users (id) on delete cascade,
+  code_hash  text not null,
+  attempts   integer not null default 0,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
 create table shops (
   id         uuid primary key default gen_random_uuid(),
   -- Unique because each owner has one shop.
@@ -88,6 +97,7 @@ create index notifications_user_id_idx on notifications (user_id, created_at des
 -- Supabase also serves tables over its own public API. Row level security with
 -- no policies blocks that; the backend connects as the owner and is unaffected.
 alter table users enable row level security;
+alter table password_reset_codes enable row level security;
 alter table shops enable row level security;
 alter table menu_items enable row level security;
 alter table orders enable row level security;

@@ -1,0 +1,12 @@
+-- Brings an existing MealMate database up to date with schema.sql.
+-- Safe to run more than once. New databases only need schema.sql.
+
+-- Password recovery
+create table if not exists password_reset_codes (
+  user_id    uuid primary key references users (id) on delete cascade,
+  code_hash  text not null,
+  attempts   integer not null default 0,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+alter table password_reset_codes enable row level security;
