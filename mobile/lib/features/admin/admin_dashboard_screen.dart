@@ -7,8 +7,8 @@ import '../home/home_style.dart';
 import '../ordering/tray.dart' show money;
 import 'admin_service.dart';
 
-/// Lets an administrator see every user, shop and order, and deactivate or
-/// reactivate accounts. With [isPreview] it shows sample data and sends
+/// Lets an administrator see every user, shop and order, approve shops, and
+/// deactivate or reactivate accounts. With [isPreview] it shows sample data and sends
 /// nothing to the server.
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key, this.isPreview = false, this.client});
@@ -29,6 +29,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   String? _error;
   String? _role;
   String? _status;
+  String? _approval;
   final _saving = <String>{};
 
   @override
@@ -36,7 +37,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     super.initState();
     if (widget.isPreview) {
       _users = _sampleUsers();
-      _shops = _sampleShops;
+      _shops = _sampleShops();
       _orders = _sampleOrders();
     } else {
       _load();
@@ -109,6 +110,47 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  Future<void> _setApproval(AdminShop shop, String status) async {
+    if (status == 'rejected') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Reject ${shop.name}?'),
+          content: const Text(
+            'Students will not see this shop or be able to order from it. You can approve it later.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Reject shop'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    if (widget.isPreview) {
+      setState(() => shop.approval = status);
+      return;
+    }
+    setState(() => _saving.add(shop.id));
+    try {
+      await AdminService.setApproval(shop.id, status, client: widget.client);
+      if (mounted) setState(() => shop.approval = status);
+    } on AdminException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving.remove(shop.id));
+    }
+  }
+
   void _signOut() {
     if (widget.isPreview) {
       Navigator.pop(context);
@@ -120,6 +162,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       (_) => false,
     );
   }
+
+  /// Shops waiting for a decision.
+  int get _waiting => _shops.where((s) => s.approval == 'pending').length;
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -155,14 +200,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               icon: const Icon(Icons.logout, size: 20),
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             indicatorColor: HomeStyle.orange,
             labelColor: Colors.white,
             unselectedLabelColor: HomeStyle.muted,
             tabs: [
-              Tab(text: 'Users'),
-              Tab(text: 'Shops'),
-              Tab(text: 'Orders'),
+              const Tab(text: 'Users'),
+              Tab(text: _waiting == 0 ? 'Shops' : 'Shops ($_waiting)'),
+              const Tab(text: 'Orders'),
             ],
           ),
         ),
@@ -311,9 +356,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _shopsTab() => _list(
-    empty: 'No shops have been set up yet.',
+    filters: _chips(
+      {
+        null: 'All',
+        'pending': 'Pending',
+        'approved': 'Approved',
+        'rejected': 'Rejected',
+      },
+      _approval,
+      (approval) => setState(() => _approval = approval),
+    ),
+    empty: 'No shops to show.',
     children: [
-      for (final shop in _shops)
+      for (final shop in _shops.where(
+        (s) => _approval == null || s.approval == _approval,
+      ))
         Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
@@ -359,6 +416,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Text(
                 '${shop.orderCount} ${shop.orderCount == 1 ? 'order' : 'orders'}',
                 style: const TextStyle(fontSize: 12, color: HomeStyle.orange),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      switch (shop.approval) {
+                        'pending' => 'Waiting for approval',
+                        'rejected' => 'Rejected',
+                        _ => 'Approved',
+                      },
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: switch (shop.approval) {
+                          'pending' => HomeStyle.orange,
+                          'rejected' => Colors.redAccent,
+                          _ => HomeStyle.green,
+                        },
+                      ),
+                    ),
+                  ),
+                  if (shop.approval != 'rejected')
+                    TextButton(
+                      onPressed: _saving.contains(shop.id)
+                          ? null
+                          : () => _setApproval(shop, 'rejected'),
+                      child: const Text('Reject'),
+                    ),
+                  if (shop.approval != 'approved')
+                    FilledButton(
+                      onPressed: _saving.contains(shop.id)
+                          ? null
+                          : () => _setApproval(shop, 'approved'),
+                      child: const Text('Approve'),
+                    ),
+                ],
               ),
             ],
           ),
@@ -525,7 +618,7 @@ List<AdminUser> _sampleUsers() => [
     AdminUser(id: id, name: name, email: email, role: role, isActive: active),
 ];
 
-const _sampleShops = [
+List<AdminShop> _sampleShops() => [
   AdminShop(
     id: 's1',
     name: 'Shan Food Cabin',
@@ -548,6 +641,15 @@ const _sampleShops = [
     location: 'Library road',
     isOpen: false,
     orderCount: 7,
+  ),
+  AdminShop(
+    id: 's4',
+    name: 'Juice Corner',
+    location: 'Sports ground',
+    isOpen: true,
+    orderCount: 0,
+    ownerName: 'Ruwan Jayasinghe',
+    approval: 'pending',
   ),
 ];
 

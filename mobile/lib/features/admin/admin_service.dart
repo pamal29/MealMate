@@ -35,12 +35,13 @@ class AdminUser {
 
 /// A shop as returned by `GET /api/admin/shops`.
 class AdminShop {
-  const AdminShop({
+  AdminShop({
     required this.id,
     required this.name,
     required this.location,
     required this.isOpen,
     required this.orderCount,
+    this.approval = 'approved',
     this.ownerName,
     this.ownerEmail,
   });
@@ -51,6 +52,7 @@ class AdminShop {
     location: json['location'] as String? ?? '',
     isOpen: json['is_open'] == true,
     orderCount: int.tryParse('${json['order_count']}') ?? 0,
+    approval: json['approval_status'] as String? ?? 'approved',
     ownerName: json['owner_name'] as String?,
     ownerEmail: json['owner_email'] as String?,
   );
@@ -59,6 +61,9 @@ class AdminShop {
   final bool isOpen;
   final int orderCount;
   final String? ownerName, ownerEmail;
+
+  /// `pending`, `approved` or `rejected`. Students only see approved shops.
+  String approval;
 }
 
 /// An order as returned by `GET /api/admin/orders`.
@@ -117,6 +122,18 @@ class AdminService {
     final data = await _send('GET', '/api/admin/shops', client: client);
     return _list(data['shops'], AdminShop.fromJson);
   }
+
+  /// Sets a shop to `approved` or `rejected`.
+  static Future<void> setApproval(
+    String shopId,
+    String status, {
+    http.Client? client,
+  }) => _send(
+    'PATCH',
+    '/api/admin/shops/$shopId/approval',
+    body: {'status': status},
+    client: client,
+  );
 
   /// The latest orders across all shops, optionally only one [status].
   static Future<List<AdminOrder>> orders({

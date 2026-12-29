@@ -13,6 +13,7 @@ class OwnerShop {
     required this.category,
     required this.location,
     required this.isOpen,
+    this.approval = 'approved',
   });
 
   factory OwnerShop.fromJson(Map<String, dynamic> json) => OwnerShop(
@@ -21,10 +22,14 @@ class OwnerShop {
     category: json['category'] as String? ?? '',
     location: json['location'] as String? ?? '',
     isOpen: json['is_open'] != false,
+    approval: json['approval_status'] as String? ?? 'approved',
   );
 
   final String id, name, category, location;
   final bool isOpen;
+
+  /// `pending`, `approved` or `rejected`. Students only see approved shops.
+  final String approval;
 }
 
 /// Shop and menu endpoints for shop owners (`/api/shops/mine`, `/api/menu`).
