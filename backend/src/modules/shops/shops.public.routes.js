@@ -7,6 +7,7 @@ router.get('/', async (req, res) => {
   const result = await db.query(
     `select id, name, category, location, rating, is_open
     from shops
+    where approval_status = 'approved'
     order by is_open desc, name asc`
   );
   res.json(result.rows);
@@ -25,7 +26,7 @@ router.get('/:id', async (req, res, next) => {
   const shop = await db.query(
     `select id, name, category, location, rating, is_open
     from shops
-    where id = $1`,
+    where id = $1 and approval_status = 'approved'`,
     [id]
   );
 

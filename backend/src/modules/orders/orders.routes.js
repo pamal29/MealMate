@@ -48,7 +48,8 @@ router.post('/', requireAuth, requireRole('student'), async (req, res) => {
       await client.query('BEGIN');
 
       const shopRes = await client.query(
-        'SELECT id, is_open FROM shops WHERE id = $1',
+        `SELECT id, is_open FROM shops
+         WHERE id = $1 AND approval_status = 'approved'`,
         [shop_id]
       );
       if (shopRes.rows.length === 0) {

@@ -13,3 +13,8 @@ alter table password_reset_codes enable row level security;
 
 -- Google sign-in
 alter table users add column if not exists google_id text unique;
+
+-- Shop approval: shops that already exist are approved, new ones start pending
+alter table shops add column if not exists approval_status text not null
+  default 'approved' check (approval_status in ('pending', 'approved', 'rejected'));
+alter table shops alter column approval_status set default 'pending';

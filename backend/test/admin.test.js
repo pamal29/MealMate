@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 process.env.JWT_SECRET = 'test-only-secret-never-use-in-production';
 const ADMIN_ID = '33333333-3333-4333-8333-333333333333';
 const USER_ID = '44444444-4444-4444-8444-444444444444';
+const SHOP_ID = '66666666-6666-4666-8666-666666666666';
 const student = {
   id: USER_ID, name: 'Nimal', email: 'nimal@example.com', role: 'student',
   is_active: true, created_at: '2026-12-01T08:00:00.000Z',
@@ -22,6 +23,9 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
     }
     if (/from users where email/i.test(sql)) return { rows: loginRow ? [loginRow] : [] };
     if (/from users/i.test(sql)) return { rows: [student] };
+    if (/update shops/i.test(sql)) {
+      return { rows: values[1] === SHOP_ID ? [{ id: SHOP_ID, approval_status: values[0] }] : [] };
+    }
     if (/from shops/i.test(sql)) return { rows: [{ id: 's1', name: 'Shan Food Cabin', order_count: 3 }] };
     if (/from orders/i.test(sql)) return { rows: [{ id: 'o1', status: 'pending', shop_name: 'Shan Food Cabin' }] };
     return { rows: [] };
@@ -80,6 +84,26 @@ test('admins can deactivate and reactivate a user', () => withServer(async (base
 
   const on = await patchStatus(base, USER_ID, { is_active: true });
   assert.equal((await on.json()).user.is_active, true);
+}));
+
+test('only admins can approve or reject a shop', () => withServer(async (base) => {
+  const decide = async (id, status, role = 'admin') => {
+    const res = await fetch(`${base}/admin/shops/${id}/approval`, {
+      method: 'PATCH',
+      headers: { Authorization: bearer(role), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    return { status: res.status, ...(await res.json()) };
+  };
+  for (const status of ['approved', 'rejected']) {
+    const res = await decide(SHOP_ID, status);
+    assert.equal(res.status, 200);
+    assert.equal(res.shop.approval_status, status);
+  }
+  assert.equal((await decide(SHOP_ID, 'pending')).status, 400);
+  assert.equal((await decide('not-a-uuid', 'approved')).status, 400);
+  assert.equal((await decide(USER_ID, 'approved')).status, 404);
+  assert.equal((await decide(SHOP_ID, 'approved', 'shop_owner')).status, 403);
 }));
 
 test('account status changes are validated', () => withServer(async (base) => {
