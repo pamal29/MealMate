@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const db = require('./config/db');
+const { errorHandler } = require('./middleware/error');
 
 const app = express();
 
@@ -34,5 +35,7 @@ app.get('/db-test', async (req, res) => {
 app.use((req, res) => {
   res.status(404).json({ message: 'Not found' });
 });
+
+app.use(errorHandler);
 
 module.exports = app;
