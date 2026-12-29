@@ -37,6 +37,12 @@ class LiveOrders extends ChangeNotifier {
     }
   }
 
+  /// The newest copy of [order], since every load replaces the list.
+  PreviewOrder latest(PreviewOrder order) => orders.firstWhere(
+    (o) => o.serverId == order.serverId,
+    orElse: () => order,
+  );
+
   /// Sends the tray to the shop and empties it. Throws a
   /// [StudentApiException] and keeps the tray if the order is refused.
   Future<PreviewOrder> place(Tray tray) async {
@@ -83,6 +89,9 @@ class LiveOrders extends ChangeNotifier {
       ],
       status: switch (json['status']) {
         'accepted' => OrderStatus.confirmed,
+        'preparing' => OrderStatus.preparing,
+        'ready' => OrderStatus.ready,
+        'collected' => OrderStatus.collected,
         'rejected' => OrderStatus.rejected,
         'cancelled' => OrderStatus.cancelled,
         _ => OrderStatus.pending,

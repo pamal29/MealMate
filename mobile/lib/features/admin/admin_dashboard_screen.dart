@@ -374,6 +374,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           null: 'All',
           'pending': 'Pending',
           'accepted': 'Accepted',
+          'preparing': 'Preparing',
+          'ready': 'Ready',
+          'collected': 'Collected',
           'cancelled': 'Cancelled',
         },
         _status,
@@ -435,7 +438,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         fontSize: 11,
                         color: switch (order.status) {
                           'pending' => HomeStyle.orange,
-                          'accepted' => HomeStyle.green,
+                          'accepted' ||
+                          'preparing' ||
+                          'ready' => HomeStyle.green,
                           _ => HomeStyle.muted,
                         },
                       ),
