@@ -55,6 +55,8 @@ create table menu_items (
   name         text not null,
   description  text,
   price        numeric(10, 2) not null check (price >= 0),
+  category     text not null default 'Other'
+               check (category in ('Rice & Curry', 'Short Eats', 'Beverages', 'Other')),
   is_available boolean not null default true,
   created_at   timestamptz not null default now()
 );

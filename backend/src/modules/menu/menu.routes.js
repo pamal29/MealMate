@@ -4,6 +4,10 @@ const { requireAuth, requireRole } = require('../../middleware/auth');
 
 router.use(requireAuth, requireRole('shop_owner')); 
 
+// Also listed in db/schema.sql and in the app's category_chips.dart.
+const CATEGORIES = ['Rice & Curry', 'Short Eats', 'Beverages', 'Other'];
+const badCategory = (category) => category !== undefined && !CATEGORIES.includes(category);
+
 async function getMyShopId(userId){
   const result = await db.query(
     'select id from shops where owner_id = $1',[userId]
@@ -12,7 +16,7 @@ async function getMyShopId(userId){
 }
 
 router.post('/', async (req, res) => {
-  const { name, description, price } = req.body;
+  const { name, description, price, category } = req.body;
 
   if(!name || price === undefined){
     return res.status(400).json({ message: 'name and price are required' });
@@ -22,6 +26,9 @@ router.post('/', async (req, res) => {
   if (Number.isNaN(priceNum) || priceNum < 0) {
     return res.status(400).json({ message: 'Price must be a number, 0 or more' });
   }
+  if (badCategory(category)) {
+    return res.status(400).json({ message: 'Invalid category' });
+  }
 
   const shopId = await getMyShopId(req.user.id);
   if(!shopId){
@@ -29,10 +36,10 @@ router.post('/', async (req, res) => {
   }
 
   const result = await db.query(
-    `insert into menu_items (shop_id, name, description, price) 
-    values ($1, $2, $3, $4) 
+    `insert into menu_items (shop_id, name, description, price, category) 
+    values ($1, $2, $3, $4, $5) 
     returning *`,
-    [shopId, name.trim(), description? description.trim() : null, priceNum]
+    [shopId, name.trim(), description? description.trim() : null, priceNum, category ?? 'Other']
   );
   res.status(201).json(result.rows[0]);
 });
@@ -57,7 +64,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 //edit menu item
 router.put('/:id', async (req, res) => {
   const {id} = req.params;
-  const {name, description, price, is_available} = req.body;
+  const {name, description, price, is_available, category} = req.body;
 
   if (!UUID_RE.test(id)) {
     return res.status(400).json({ message: 'Invalid item ID format' });
@@ -65,6 +72,10 @@ router.put('/:id', async (req, res) => {
 
   if(is_available !== undefined && typeof is_available !== 'boolean'){
     return res.status(400).json({ message: 'is_available must be a boolean' });
+  }
+
+  if (badCategory(category)) {
+    return res.status(400).json({ message: 'Invalid category' });
   }
 
   let priceNum = null;
@@ -80,7 +91,8 @@ router.put('/:id', async (req, res) => {
       set name = coalesce($1, name),
           description = coalesce($2, description),
           price = coalesce($3, price),
-          is_available = coalesce($4, is_available)
+          is_available = coalesce($4, is_available),
+          category = coalesce($7, category)
       where id = $5
         and shop_id = (select id from shops where owner_id = $6)
       returning *`,
@@ -90,7 +102,8 @@ router.put('/:id', async (req, res) => {
       priceNum,
       is_available ?? null,
       id,
-      req.user.id
+      req.user.id,
+      category ?? null
     ]
   );
 

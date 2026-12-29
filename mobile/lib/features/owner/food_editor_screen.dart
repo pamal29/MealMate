@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../home/home_style.dart';
+import '../home/widgets/category_chips.dart';
 
 class MenuDish {
   MenuDish(
@@ -47,8 +48,7 @@ class FoodEditorScreen extends StatefulWidget {
   final Future<XFile?> Function()? pickImage;
 
   /// Sample data unless the owner dashboard passes false for a signed-in
-  /// owner. Live items have no photo or category, which the backend does
-  /// not store yet.
+  /// owner. Live items have no photo, which the backend does not store yet.
   final bool isPreview;
   final String? shopName;
 
@@ -76,7 +76,7 @@ class _FoodEditorScreenState extends State<FoodEditorScreen> {
     _price = TextEditingController(
       text: dish == null ? '0' : formatPrice(dish.price),
     );
-    _category = dish?.category ?? 'Rice & Curry';
+    _category = dish?.category ?? 'Other';
     _available = dish?.available ?? true;
     _photo = dish?.photo;
   }
@@ -296,24 +296,18 @@ class _FoodEditorScreenState extends State<FoodEditorScreen> {
                       helperText: 'Describe ingredients and portion size.',
                     ),
                   ),
-                  if (widget.isPreview) ...[
-                    const SizedBox(height: 18),
-                    DropdownButtonFormField<String>(
-                      initialValue: _category,
-                      decoration: const InputDecoration(
-                        labelText: 'Food category *',
-                      ),
-                      items: [
-                        for (final c in [
-                          'Rice & Curry',
-                          'Short Eats',
-                          'Beverages',
-                        ])
-                          DropdownMenuItem(value: c, child: Text(c)),
-                      ],
-                      onChanged: (v) => setState(() => _category = v!),
+                  const SizedBox(height: 18),
+                  DropdownButtonFormField<String>(
+                    initialValue: _category,
+                    decoration: const InputDecoration(
+                      labelText: 'Food category *',
                     ),
-                  ],
+                    items: [
+                      for (final c in foodCategories)
+                        DropdownMenuItem(value: c, child: Text(c)),
+                    ],
+                    onChanged: (v) => setState(() => _category = v!),
+                  ),
                   const SizedBox(height: 18),
                   TextFormField(
                     controller: _price,
