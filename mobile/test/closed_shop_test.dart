@@ -25,6 +25,14 @@ void main() {
     expect(() => PreviewOrders.instance.place(tray), throwsStateError);
   });
 
+  test('Closed live shops cannot add items either', () {
+    const bun = FoodItem('bun', 'Bun', '', '', 100, null);
+    final tray = Tray(closed, live: true)..setMenu(const [bun]);
+    addTearDown(tray.dispose);
+    tray.change(bun, 1);
+    expect(tray.count, 0);
+  });
+
   testWidgets('Closed menu shows its status and disables adding food', (
     tester,
   ) async {

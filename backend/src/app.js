@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const db = require('./config/db');
+const { errorHandler } = require('./middleware/error');
 
 const app = express();
 
@@ -10,6 +11,8 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/auth', require('./modules/auth/auth.routes')); 
+app.use('/api/auth', require('./modules/auth/password-reset.routes'));
+app.use('/api/auth', require('./modules/auth/google.routes'));
 app.use('/api/shops', require('./modules/shops/shops.public.routes'));
 app.use('/api/shops', require('./modules/shops/shops.routes'));
 app.use('/api/menu', require('./modules/menu/menu.routes'));
@@ -34,5 +37,7 @@ app.get('/db-test', async (req, res) => {
 app.use((req, res) => {
   res.status(404).json({ message: 'Not found' });
 });
+
+app.use(errorHandler);
 
 module.exports = app;

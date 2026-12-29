@@ -2,16 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../admin/admin_dashboard_screen.dart';
 import '../home/home_screen.dart';
 import '../owner/owner_dashboard_screen.dart';
 import 'auth_service.dart';
+import 'forgot_password_screen.dart';
+import 'google_auth.dart';
 import 'register_screen.dart';
 import 'owner_login_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.onLogin = AuthService.login});
+  const LoginScreen({
+    super.key,
+    this.onLogin = AuthService.login,
+    this.onGoogleLogin = GoogleAuth.signIn,
+  });
 
   final Future<void> Function(String email, String password) onLogin;
+
+  /// Returns false if the user backed out.
+  final Future<bool> Function() onGoogleLogin;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -40,7 +50,14 @@ class _LoginScreenState extends State<LoginScreen> {
   
 Future<void> _submit() async {
   if (_loading || !_form.currentState!.validate()) return;
+  await _signIn(() async {
+    await widget.onLogin(_email.text.trim(), _password.text);
+    return true;
+  });
+}
 
+/// Runs [login] and opens the right home screen, unless it returns false.
+Future<void> _signIn(Future<bool> Function() login) async {
   FocusScope.of(context).unfocus();
 
   setState(() {
@@ -49,12 +66,7 @@ Future<void> _submit() async {
   });
 
   try {
-    await AuthService.login(
-      _email.text.trim(),
-      _password.text,
-    );
-
-    if (!mounted) return;
+    if (!await login() || !mounted) return;
 
     TextInput.finishAutofillContext();
 
@@ -62,9 +74,11 @@ Future<void> _submit() async {
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => role == 'shop_owner'
-            ? const OwnerDashboardScreen()
-            : const HomeScreen(),
+        builder: (_) => switch (role) {
+          'shop_owner' => const OwnerDashboardScreen(),
+          'admin' => const AdminDashboardScreen(),
+          _ => const HomeScreen(),
+        },
       ),
     );
   } on AuthException catch (e) {
@@ -82,26 +96,6 @@ Future<void> _submit() async {
   }
 }
 
-
-  void _unavailable(String feature) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: _surface,
-        title: Text(feature, style: const TextStyle(color: Colors.white)),
-        content: const Text(
-          'This feature is not available yet. Please use your existing email and password to sign in.',
-          style: TextStyle(color: _muted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Got it', style: TextStyle(color: _orange)),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _asset(String name, double width, double height) => SvgPicture.asset(
     'assets/login/$name.svg',
@@ -331,7 +325,7 @@ Future<void> _submit() async {
                 ),
                 _link(
                   'Forgot password?',
-                  () => _unavailable('Password recovery'),
+                  () => ForgotPasswordScreen.open(context, _email.text),
                 ),
               ],
             ),
@@ -447,7 +441,7 @@ Future<void> _submit() async {
             OutlinedButton(
               onPressed: _loading
                   ? null
-                  : () => _unavailable('Student Google sign-in'),
+                  : () => _signIn(widget.onGoogleLogin),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(44),
                 padding: const EdgeInsets.symmetric(
@@ -493,6 +487,16 @@ Future<void> _submit() async {
                   ),
                 ),
           child: const Text('Preview shop-owner dashboard'),
+        ),
+        TextButton(
+          onPressed: _loading
+              ? null
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AdminDashboardScreen(isPreview: true),
+                  ),
+                ),
+          child: const Text('Preview admin dashboard'),
         ),
         const SizedBox(height: 12),
         Wrap(
