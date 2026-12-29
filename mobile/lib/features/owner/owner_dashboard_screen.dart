@@ -11,6 +11,15 @@ import 'owner_orders_service.dart';
 import 'owner_shop_service.dart';
 import 'shop_profile_screen.dart';
 
+enum _View { pending, active, history }
+
+/// The next step for an order in each stage, and the button that takes it.
+const _nextSteps = {
+  'accepted': (stage: 'preparing', button: 'Start preparing'),
+  'preparing': (stage: 'ready', button: 'Mark as ready'),
+  'ready': (stage: 'collected', button: 'Mark as collected'),
+};
+
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key, this.isPreview = false, this.client});
   final bool isPreview;
@@ -24,7 +33,7 @@ class OwnerDashboardScreen extends StatefulWidget {
 
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   int _tab = 1;
-  bool _history = false;
+  _View _view = _View.pending;
   final _previewOrders = [
     _Order(
       'MM-8493',
@@ -54,7 +63,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       ? _previewOrders
       : [for (final order in _live) _Order.live(order, _statusLabel(order))];
 
-  int get _pending => _orders.where((order) => order.status == null).length;
+  int _count(_View view) => _orders.where((o) => o.view == view).length;
+
+  int get _pending => _count(_View.pending);
 
   int get _todayCount {
     final now = DateTime.now();
@@ -136,8 +147,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     'pending' => '',
     'accepted' when order.pickupTime != null =>
       'Accepted · Pickup ${TimeOfDay.fromDateTime(order.pickupTime!).format(context)}',
-    'accepted' => 'Accepted',
-    'cancelled' => 'Cancelled',
+    'preparing' when order.pickupTime != null =>
+      'Preparing · Pickup ${TimeOfDay.fromDateTime(order.pickupTime!).format(context)}',
+    'ready' => 'Ready for pickup',
     final other => other[0].toUpperCase() + other.substring(1),
   };
 
@@ -163,7 +175,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   void _showPending() {
     setState(() {
       _tab = 1;
-      _history = false;
+      _view = _View.pending;
     });
     if (!widget.isPreview) _load(silent: true);
   }
@@ -253,8 +265,42 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     );
   }
 
-  void _respond(_Order order, String status) {
-    setState(() => order.status = status);
+  Future<void> _advance(_Order order) async {
+    final next = _nextSteps[order.stage]!.stage;
+    if (widget.isPreview) {
+      _respond(order, next, switch (next) {
+        'preparing' => 'Preparing',
+        'ready' => 'Ready for pickup',
+        _ => 'Collected',
+      });
+      return;
+    }
+    await _act(
+      order,
+      () => OwnerOrdersService.advance(
+        order.serverId!,
+        next,
+        client: widget.client,
+      ),
+      switch (next) {
+        'preparing' =>
+          'Order #${order.id} is being prepared. The student has been notified.',
+        'ready' =>
+          'Order #${order.id} is ready. The student has been notified.',
+        _ => 'Order #${order.id} collected.',
+      },
+    );
+  }
+
+  void _respond(_Order order, String stage, String status) {
+    final (oldStage, oldStatus) = (order.stage, order.status);
+    void set(String stage, String? status) => setState(() {
+      order.stage = stage;
+      order.status = status;
+    });
+    set(stage, status);
+    // Replace the last message, so Undo always reverts the latest step.
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -264,7 +310,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           label: 'Undo',
           textColor: HomeStyle.orange,
           onPressed: () {
-            if (mounted) setState(() => order.status = null);
+            if (mounted) set(oldStage, oldStatus);
           },
         ),
       ),
@@ -456,7 +502,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   FilledButton(
                     onPressed: () => setState(() {
                       _tab = 1;
-                      _history = false;
+                      _view = _View.pending;
                     }),
                     child: const Text('View pending orders'),
                   ),
@@ -464,10 +510,11 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Text(
-                        _history ? 'Order History' : 'Pending Orders',
-                        style: const TextStyle(fontSize: 14),
-                      ),
+                      Text(switch (_view) {
+                        _View.pending => 'Pending Orders',
+                        _View.active => 'Orders in Progress',
+                        _View.history => 'Order History',
+                      }, style: const TextStyle(fontSize: 14)),
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.all(5),
@@ -476,41 +523,50 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                           color: HomeStyle.orange,
                         ),
                         child: Text(
-                          '${_history ? _orders.length - _pending : _pending}',
+                          '${_count(_view)}',
                           style: const TextStyle(fontSize: 10),
-                        ),
-                      ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: () => setState(() => _history = !_history),
-                        child: Text(
-                          _history ? 'Pending' : 'History',
-                          style: const TextStyle(
-                            color: HomeStyle.muted,
-                            fontSize: 12,
-                          ),
                         ),
                       ),
                     ],
                   ),
-                  if (!_orders.any(
-                        (order) => (order.status != null) == _history,
-                      ) &&
-                      !(_loading && _live.isEmpty))
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (view, label) in [
+                        (_View.pending, 'Pending'),
+                        (_View.active, 'In progress ${_count(_View.active)}'),
+                        (_View.history, 'History'),
+                      ])
+                        ChoiceChip(
+                          label: Text(
+                            label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          selected: _view == view,
+                          onSelected: (_) => setState(() => _view = view),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_count(_view) == 0 && !(_loading && _live.isEmpty))
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 48),
                       child: Center(
                         child: Text(
-                          _history
-                              ? 'No orders in history yet.'
-                              : 'All caught up! No pending orders.',
+                          switch (_view) {
+                            _View.pending =>
+                              'All caught up! No pending orders.',
+                            _View.active => 'No orders in progress.',
+                            _View.history => 'No orders in history yet.',
+                          },
+                          textAlign: TextAlign.center,
                           style: const TextStyle(color: HomeStyle.muted),
                         ),
                       ),
                     ),
-                  for (final order in _orders.where(
-                    (order) => (order.status != null) == _history,
-                  ))
+                  for (final order in _orders.where((o) => o.view == _view))
                     _card(order),
                 ],
               ],
@@ -666,7 +722,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
           ),
         ),
         const SizedBox(height: 22),
-        if (order.status == null)
+        if (order.view == _View.pending)
           Row(
             children: [
               Expanded(
@@ -678,7 +734,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   onPressed: _busy.contains(order.serverId)
                       ? null
                       : () => widget.isPreview
-                            ? _respond(order, 'Rejected')
+                            ? _respond(order, 'cancelled', 'Rejected')
                             : _reject(order),
                   child: const Text('Reject', style: TextStyle(fontSize: 12)),
                 ),
@@ -692,7 +748,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                   onPressed: _busy.contains(order.serverId)
                       ? null
                       : () => widget.isPreview
-                            ? _respond(order, 'Confirmed')
+                            ? _respond(order, 'accepted', 'Confirmed')
                             : _confirm(order),
                   child: const Text(
                     'Confirm Order',
@@ -702,11 +758,24 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               ),
             ],
           )
-        else
+        else ...[
           Text(
             widget.isPreview ? '${order.status} · Preview' : order.status!,
             style: const TextStyle(color: HomeStyle.orange, fontSize: 12),
           ),
+          if (_nextSteps[order.stage] case final next?) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _busy.contains(order.serverId)
+                    ? null
+                    : () => _advance(order),
+                child: Text(next.button, style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+          ],
+        ],
       ],
     ),
   );
@@ -735,7 +804,8 @@ String _ago(DateTime time) {
 class _Order {
   _Order(this.id, this.name, this.items, this.total, this.time)
     : serverId = null,
-      note = null;
+      note = null,
+      stage = 'pending';
 
   _Order.live(OwnerOrder order, String label)
     : id = order.shortId,
@@ -745,6 +815,7 @@ class _Order {
       time = _ago(order.createdAt),
       serverId = order.id,
       note = order.note,
+      stage = order.status,
       status = order.isPending ? null : label;
 
   final String id, name, items, time;
@@ -753,6 +824,15 @@ class _Order {
   /// The order's UUID on the server; null for preview orders.
   final String? serverId, note;
 
-  /// Null while pending; otherwise the label shown in history.
+  /// The order's status as the backend names it.
+  String stage;
+
+  /// Null while pending; otherwise the label shown on the card.
   String? status;
+
+  _View get view => switch (stage) {
+    'pending' => _View.pending,
+    'accepted' || 'preparing' || 'ready' => _View.active,
+    _ => _View.history,
+  };
 }
