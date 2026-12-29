@@ -118,6 +118,17 @@ class AuthService {
     );
   }
 
+  /// Exchanges a Google ID token for a MealMate session.
+  static Future<void> loginWithGoogle(
+    String idToken, {
+    http.Client? client,
+  }) async {
+    logout();
+    _saveSession(
+      await _request('google', body: {'id_token': idToken}, client: client),
+    );
+  }
+
   static Future<void> register(
     String name,
     String email,
@@ -143,6 +154,33 @@ class AuthService {
       ),
     );
   }
+
+  /// Emails a reset code to [email]. The reply is the same whether or not the
+  /// address is registered.
+  static Future<void> requestPasswordReset(
+    String email, {
+    http.Client? client,
+  }) => _request(
+    'forgot-password',
+    body: {'email': email.trim().toLowerCase()},
+    client: client,
+  );
+
+  /// Sets a new password using the emailed [code].
+  static Future<void> resetPassword(
+    String email,
+    String code,
+    String password, {
+    http.Client? client,
+  }) => _request(
+    'reset-password',
+    body: {
+      'email': email.trim().toLowerCase(),
+      'code': code.trim(),
+      'password': password,
+    },
+    client: client,
+  );
 
   static Future<Map<String, dynamic>> profile({http.Client? client}) async {
     final bearer = token;

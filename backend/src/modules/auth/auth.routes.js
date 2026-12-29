@@ -44,58 +44,52 @@ router.post('/register', async (req, res) => {
     if (err.code === '23505') {
       return res.status(409).json({ message: 'Email already registered' });
     }
-    console.error(err);
-    res.status(500).json({ message: 'Server error' });
+    throw err;
   }
 });
 
 
 router.post('/login', async (req, res) => {
-  try {
-    const { password } = req.body;
-    const email =
-      typeof req.body.email === 'string'
-        ? req.body.email.toLowerCase().trim()
-        : '';
+  const { password } = req.body;
+  const email =
+    typeof req.body.email === 'string'
+      ? req.body.email.toLowerCase().trim()
+      : '';
 
-    if (!email || !password) {
-      return res.status(400).json({ message: 'Email and password are required' });
-    }
-
-    const result = await db.query(
-      'SELECT id, name, email, password_hash, role, phone, is_active FROM users WHERE email = $1',
-      [email.toLowerCase().trim()]
-    );
-
-    const user = result.rows[0];
-
-    const passwordOk = user
-      ? await bcrypt.compare(password, user.password_hash)
-      : false;
-
-    if (!user || !passwordOk) {
-      return res.status(401).json({ message: 'Invalid email or password' });
-    }
-
-    if (user.is_active === false) {
-      return res.status(403).json({
-        message: 'This account has been deactivated. Contact a MealMate administrator.',
-      });
-    }
-
-    const token = jwt.sign(
-      { id: user.id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-    );
-
-    delete user.password_hash;
-    delete user.is_active;
-    res.json({ token, user });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: 'Server error' });
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Email and password are required' });
   }
+
+  const result = await db.query(
+    'SELECT id, name, email, password_hash, role, phone, is_active FROM users WHERE email = $1',
+    [email.toLowerCase().trim()]
+  );
+
+  const user = result.rows[0];
+
+  const passwordOk = user
+    ? await bcrypt.compare(password, user.password_hash)
+    : false;
+
+  if (!user || !passwordOk) {
+    return res.status(401).json({ message: 'Invalid email or password' });
+  }
+
+  if (user.is_active === false) {
+    return res.status(403).json({
+      message: 'This account has been deactivated. Contact a MealMate administrator.',
+    });
+  }
+
+  const token = jwt.sign(
+    { id: user.id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+  );
+
+  delete user.password_hash;
+  delete user.is_active;
+  res.json({ token, user });
 });
 
 
