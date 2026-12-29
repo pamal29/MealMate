@@ -74,7 +74,7 @@ test('admins can list shops and filter orders', () => withServer(async (base) =>
   assert.equal((await orders.json()).orders[0].shop_name, 'Shan Food Cabin');
   assert.deepEqual(queries.find(q => /from orders/i.test(q.sql)).values, ['pending']);
 
-  assert.equal((await fetch(`${base}/admin/orders?status=ready`, auth)).status, 400);
+  assert.equal((await fetch(`${base}/admin/orders?status=unknown`, auth)).status, 400);
 }));
 
 test('admins can deactivate and reactivate a user', () => withServer(async (base) => {

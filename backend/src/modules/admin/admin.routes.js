@@ -113,7 +113,7 @@ router.patch('/shops/:id/approval', async (req, res) => {
 router.get('/orders', async (req, res) => {
   try {
     const { status } = req.query;
-    const allowed = ['pending', 'accepted', 'cancelled'];
+    const allowed = ['pending', 'accepted', 'preparing', 'ready', 'collected', 'cancelled'];
     if (status !== undefined && !allowed.includes(status)) {
       return res.status(400).json({ message: 'Invalid status filter' });
     }

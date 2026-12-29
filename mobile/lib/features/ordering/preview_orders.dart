@@ -2,7 +2,15 @@ import 'package:flutter/foundation.dart';
 
 import 'tray.dart';
 
-enum OrderStatus { pending, confirmed, preparing, ready, rejected, cancelled }
+enum OrderStatus {
+  pending,
+  confirmed,
+  preparing,
+  ready,
+  collected,
+  rejected,
+  cancelled,
+}
 
 class OrderLine {
   const OrderLine(
@@ -43,7 +51,9 @@ class PreviewOrder {
   final int packaging;
   OrderStatus status;
   bool get closed =>
-      status == OrderStatus.rejected || status == OrderStatus.cancelled;
+      status == OrderStatus.collected ||
+      status == OrderStatus.rejected ||
+      status == OrderStatus.cancelled;
   num get subtotal => lines.fold<num>(0, (sum, line) => sum + line.total);
   num get total => serverTotal ?? subtotal + packaging;
   String get label => status.name[0].toUpperCase() + status.name.substring(1);

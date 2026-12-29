@@ -22,6 +22,9 @@ class _FakeStudentApi {
   _FakeStudentApi({this.refuseOrder = false});
 
   final bool refuseOrder;
+
+  /// Status of the second order, which the shop has already accepted.
+  String shopStatus = 'accepted';
   final requests = <http.Request>[];
 
   http.Response _json(Object body, [int status = 200]) =>
@@ -85,7 +88,7 @@ class _FakeStudentApi {
           },
           {
             'id': _acceptedId,
-            'status': 'accepted',
+            'status': shopStatus,
             'total': '480.50',
             'pickup_time': DateTime.now()
                 .add(const Duration(minutes: 20))
@@ -255,6 +258,44 @@ void main() {
     expect(api.sent('PATCH', '/api/orders/$_pendingId/cancel'), hasLength(1));
     expect(find.text('• Cancelled'), findsOneWidget);
     expect(find.text('Cancel order'), findsNothing);
+  });
+
+  testWidgets('an open order follows the shop until it is collected', (
+    tester,
+  ) async {
+    _tallScreen(tester);
+    final api = _FakeStudentApi();
+    StudentApi.client = api.client;
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: StudentOrdersScreen(isPreview: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('#D0000002'));
+    await tester.pumpAndSettle();
+    expect(find.text('• Confirmed'), findsOneWidget);
+    expect(find.textContaining('Ready around'), findsOneWidget);
+    expect(find.text('Collect from the shop when ready'), findsOneWidget);
+
+    for (final (status, label) in const [
+      ('preparing', '• Preparing'),
+      ('ready', '• Ready'),
+      ('collected', '• Collected'),
+    ]) {
+      api.shopStatus = status;
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.textContaining('Ready around'), findsNothing);
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(4));
+    expect(find.text('You have collected this order.'), findsOneWidget);
+
+    // A finished order is no longer refreshed.
+    final before = api.requests.length;
+    await tester.pump(const Duration(seconds: 90));
+    expect(api.requests, hasLength(before));
   });
 
   test('prices keep cents and drop trailing zeros', () {
