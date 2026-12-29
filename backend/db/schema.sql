@@ -1,0 +1,97 @@
+-- MealMate database schema (PostgreSQL 13+ / Supabase).
+--
+-- Creates every table the API uses, for setting up a new, empty database:
+--   psql "$DATABASE_URL" -f backend/db/schema.sql
+-- or paste it into the Supabase SQL editor.
+--
+-- Written from the queries in backend/src, so the original database may use
+-- different column types (for example enums) for the same columns.
+
+begin;
+
+create table users (
+  id              uuid primary key default gen_random_uuid(),
+  name            text not null,
+  -- The API always stores emails in lower case.
+  email           text not null unique check (email = lower(email)),
+  password_hash   text not null,
+  role            text not null default 'student'
+                  check (role in ('student', 'shop_owner', 'admin')),
+  phone           text,
+  profile_picture text,
+  is_active       boolean not null default true,
+  created_at      timestamptz not null default now()
+);
+
+create table shops (
+  id         uuid primary key default gen_random_uuid(),
+  -- Unique because each owner has one shop.
+  owner_id   uuid not null unique references users (id) on delete cascade,
+  name       text not null,
+  category   text not null,
+  location   text not null,
+  rating     numeric(2, 1) not null default 0 check (rating between 0 and 5),
+  is_open    boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table menu_items (
+  id           uuid primary key default gen_random_uuid(),
+  shop_id      uuid not null references shops (id) on delete cascade,
+  name         text not null,
+  description  text,
+  price        numeric(10, 2) not null check (price >= 0),
+  is_available boolean not null default true,
+  created_at   timestamptz not null default now()
+);
+create index menu_items_shop_id_idx on menu_items (shop_id);
+
+create table orders (
+  id                uuid primary key default gen_random_uuid(),
+  student_id        uuid not null references users (id),
+  shop_id           uuid not null references shops (id),
+  -- A shop rejecting an order also stores 'cancelled'.
+  status            text not null default 'pending'
+                    check (status in ('pending', 'accepted', 'preparing',
+                                      'ready', 'collected', 'cancelled')),
+  total             numeric(10, 2) not null check (total >= 0),
+  note              text check (char_length(note) <= 200),
+  estimated_minutes integer check (estimated_minutes between 5 and 180),
+  pickup_time       timestamptz,
+  created_at        timestamptz not null default now()
+);
+create index orders_student_id_idx on orders (student_id, created_at desc);
+create index orders_shop_id_idx on orders (shop_id, created_at desc);
+
+create table order_items (
+  id           uuid primary key default gen_random_uuid(),
+  order_id     uuid not null references orders (id) on delete cascade,
+  menu_item_id uuid not null references menu_items (id),
+  quantity     integer not null check (quantity between 1 and 20),
+  -- The price when the order was placed, so later price changes don't alter it.
+  unit_price   numeric(10, 2) not null check (unit_price >= 0),
+  unique (order_id, menu_item_id)
+);
+
+create table notifications (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references users (id) on delete cascade,
+  order_id   uuid references orders (id) on delete cascade,
+  type       text not null,
+  title      text not null,
+  body       text not null,
+  is_read    boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index notifications_user_id_idx on notifications (user_id, created_at desc);
+
+-- Supabase also serves tables over its own public API. Row level security with
+-- no policies blocks that; the backend connects as the owner and is unaffected.
+alter table users enable row level security;
+alter table shops enable row level security;
+alter table menu_items enable row level security;
+alter table orders enable row level security;
+alter table order_items enable row level security;
+alter table notifications enable row level security;
+
+commit;
