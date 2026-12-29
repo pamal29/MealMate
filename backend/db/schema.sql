@@ -15,6 +15,8 @@ create table users (
   -- The API always stores emails in lower case.
   email           text not null unique check (email = lower(email)),
   password_hash   text not null,
+  -- Google's account ID, for users who signed up with Google.
+  google_id       text unique,
   role            text not null default 'student'
                   check (role in ('student', 'shop_owner', 'admin')),
   phone           text,

@@ -10,3 +10,6 @@ create table if not exists password_reset_codes (
   created_at timestamptz not null default now()
 );
 alter table password_reset_codes enable row level security;
+
+-- Google sign-in
+alter table users add column if not exists google_id text unique;

@@ -118,6 +118,17 @@ class AuthService {
     );
   }
 
+  /// Exchanges a Google ID token for a MealMate session.
+  static Future<void> loginWithGoogle(
+    String idToken, {
+    http.Client? client,
+  }) async {
+    logout();
+    _saveSession(
+      await _request('google', body: {'id_token': idToken}, client: client),
+    );
+  }
+
   static Future<void> register(
     String name,
     String email,

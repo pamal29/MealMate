@@ -12,6 +12,7 @@ app.use(express.json());
 
 app.use('/api/auth', require('./modules/auth/auth.routes')); 
 app.use('/api/auth', require('./modules/auth/password-reset.routes'));
+app.use('/api/auth', require('./modules/auth/google.routes'));
 app.use('/api/shops', require('./modules/shops/shops.public.routes'));
 app.use('/api/shops', require('./modules/shops/shops.routes'));
 app.use('/api/menu', require('./modules/menu/menu.routes'));
