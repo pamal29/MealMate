@@ -55,6 +55,14 @@ class _FakeAdminApi {
             'is_open': false,
             'owner_name': 'Kamal',
             'order_count': 5,
+            'approval_status': 'approved',
+          },
+          {
+            'id': 's2',
+            'name': 'Juice Corner',
+            'is_open': true,
+            'order_count': 0,
+            'approval_status': 'pending',
           },
         ],
       });
@@ -80,6 +88,9 @@ class _FakeAdminApi {
           },
         ],
       });
+    }
+    if (request.method == 'PATCH' && path == '/api/admin/shops/s2/approval') {
+      return _json({'shop': jsonDecode(request.body)});
     }
     if (request.method == 'PATCH' &&
         path == '/api/admin/users/$_studentId/status') {
@@ -122,7 +133,7 @@ void main() {
     expect(find.text('Nimal Perera'), findsOneWidget);
     expect(find.text('Preview · Sample data'), findsNothing);
 
-    await tester.tap(find.widgetWithText(Tab, 'Shops'));
+    await tester.tap(find.widgetWithText(Tab, 'Shops (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Campus Kitchen'), findsOneWidget);
     expect(find.text('Closed'), findsOneWidget);
@@ -138,6 +149,29 @@ void main() {
     expect(find.text('LKR 480.50'), findsOneWidget);
     expect(find.text('• Cancelled'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('approves a shop, and asks before rejecting one', (tester) async {
+    final api = _FakeAdminApi();
+    await _pump(tester, AdminDashboardScreen(client: api.client));
+    await tester.tap(find.text('Shops (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Pending'));
+    await tester.pumpAndSettle();
+    expect(find.text('Campus Kitchen'), findsNothing);
+
+    await tester.tap(find.text('Reject'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(api.sent('PATCH', '/api/admin/shops/s2/approval'), isEmpty);
+
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+    final patch = api.sent('PATCH', '/api/admin/shops/s2/approval').single;
+    expect(jsonDecode(patch.body), {'status': 'approved'});
+    expect(find.widgetWithText(Tab, 'Shops'), findsOneWidget);
+    expect(find.text('No shops to show.'), findsOneWidget);
   });
 
   testWidgets('deactivating a user asks first, then saves', (tester) async {

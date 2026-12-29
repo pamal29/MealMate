@@ -44,6 +44,15 @@ test('students can browse shops without logging in', () => withServer(async (bas
   assert.equal((await fetch(`${base}/shops/not-a-uuid`)).status, 400);
 }));
 
+test('students only see approved shops', () => withServer(async (base) => {
+  queries.length = 0;
+  await fetch(`${base}/shops`);
+  await fetch(`${base}/shops/${SHOP_ID}`);
+  const shopQueries = queries.filter(q => /from shops/i.test(q.sql));
+  assert.equal(shopQueries.length, 2);
+  for (const { sql } of shopQueries) assert.match(sql, /approval_status = 'approved'/);
+}));
+
 test('owners can load their own shop from /shops/mine', () => withServer(async (base) => {
   const mine = await fetch(`${base}/shops/mine`, { headers: { Authorization: bearer('shop_owner') } });
   assert.equal(mine.status, 200);

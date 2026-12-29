@@ -79,6 +79,12 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         .length;
   }
 
+  bool get _awaitingApproval => _shop != null && _shop!.approval != 'approved';
+
+  /// Orders, plus the shop while its approval could still change.
+  Future<void> _refresh({bool silent = false}) =>
+      Future.wait([_load(silent: silent), if (_awaitingApproval) _loadShop()]);
+
   bool get _isOpen => widget.isPreview || (_shop?.isOpen ?? false);
 
   Future<void> _loadShop() async {
@@ -104,7 +110,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       _loadShop();
       _poll = Timer.periodic(
         const Duration(seconds: 30),
-        (_) => _load(silent: true),
+        (_) => _refresh(silent: true),
       );
     }
   }
@@ -391,7 +397,7 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             client: widget.client,
           ),
           RefreshIndicator(
-            onRefresh: widget.isPreview ? () async {} : _load,
+            onRefresh: widget.isPreview ? () async {} : _refresh,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -457,6 +463,22 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     ],
                   ),
                 ),
+                if (_awaitingApproval)
+                  Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: HomeStyle.surface,
+                      border: Border.all(color: HomeStyle.orange),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      _shop!.approval == 'rejected'
+                          ? 'Your shop was not approved, so students cannot see it. Contact a MealMate administrator.'
+                          : 'Your shop is waiting for admin approval. Students will see it once it is approved. You can add your menu now.',
+                      style: const TextStyle(fontSize: 12, height: 1.4),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 const Text("Today's Overview", style: TextStyle(fontSize: 13)),
                 const SizedBox(height: 14),

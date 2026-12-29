@@ -280,6 +280,21 @@ void main() {
     expect(find.textContaining('Create your shop first'), findsNothing);
   });
 
+  testWidgets('a new shop waits for approval until the owner refreshes', (
+    tester,
+  ) async {
+    final api = _FakeShopApi();
+    api.shop!['approval_status'] = 'pending';
+    await _pumpDashboard(tester, api);
+    final notice = find.textContaining('waiting for admin approval');
+    expect(notice, findsOneWidget);
+
+    api.shop!['approval_status'] = 'approved';
+    await tester.fling(find.text('Royal Box'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+  });
+
   testWidgets('closing the shop saves and updates the header', (tester) async {
     final api = _FakeShopApi();
     await _pumpDashboard(tester, api);

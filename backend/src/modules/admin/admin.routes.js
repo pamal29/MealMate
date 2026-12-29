@@ -70,12 +70,12 @@ router.patch('/users/:id/status', async (req, res) => {
 router.get('/shops', async (req, res) => {
   try {
     const result = await db.query(
-      `SELECT s.id, s.name, s.category, s.location, s.is_open,
+      `SELECT s.id, s.name, s.category, s.location, s.is_open, s.approval_status,
               u.name AS owner_name, u.email AS owner_email,
               (SELECT count(*)::int FROM orders o WHERE o.shop_id = s.id) AS order_count
        FROM shops s
        LEFT JOIN users u ON u.id = s.owner_id
-       ORDER BY s.name ASC`
+       ORDER BY (s.approval_status = 'pending') DESC, s.name ASC`
     );
 
     res.json({ shops: result.rows });
@@ -83,6 +83,31 @@ router.get('/shops', async (req, res) => {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
   }
+});
+
+// Approved shops are shown to students; pending and rejected ones are hidden.
+router.patch('/shops/:id/approval', async (req, res) => {
+  const { id } = req.params;
+  const status = req.body?.status;
+
+  if (!UUID_RE.test(id)) {
+    return res.status(400).json({ message: 'Invalid shop ID' });
+  }
+  if (!['approved', 'rejected'].includes(status)) {
+    return res.status(400).json({ message: 'status must be approved or rejected' });
+  }
+
+  const { rows } = await db.query(
+    `UPDATE shops
+     SET approval_status = $1
+     WHERE id = $2
+     RETURNING id, name, approval_status`,
+    [status, id]
+  );
+  if (rows.length === 0) {
+    return res.status(404).json({ message: 'Shop not found' });
+  }
+  res.json({ shop: rows[0] });
 });
 
 router.get('/orders', async (req, res) => {

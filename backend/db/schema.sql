@@ -43,6 +43,9 @@ create table shops (
   location   text not null,
   rating     numeric(2, 1) not null default 0 check (rating between 0 and 5),
   is_open    boolean not null default true,
+  -- Students only see approved shops; an admin decides.
+  approval_status text not null default 'pending'
+             check (approval_status in ('pending', 'approved', 'rejected')),
   created_at timestamptz not null default now()
 );
 
