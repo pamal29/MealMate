@@ -1,6 +1,9 @@
 -- Brings an existing MealMate database up to date with schema.sql.
 -- Safe to run more than once. New databases only need schema.sql.
 
+-- Profile pictures
+alter table users add column if not exists profile_picture text;
+
 -- Password recovery
 create table if not exists password_reset_codes (
   user_id    uuid primary key references users (id) on delete cascade,
