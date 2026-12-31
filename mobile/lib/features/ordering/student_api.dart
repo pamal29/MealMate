@@ -67,7 +67,7 @@ class StudentApi {
     location: json['location'] as String? ?? '',
     rating: double.tryParse('${json['rating']}') ?? 0,
     isOpen: json['is_open'] != false,
-    imageAsset: '',
+    imageAsset: json['photo_url'] as String? ?? '',
   );
 
   static FoodItem _item(Map<String, dynamic> json) => FoodItem(
@@ -76,7 +76,7 @@ class StudentApi {
     json['description'] as String? ?? '',
     parseCategory(json['category']),
     parsePrice(json['price']),
-    null,
+    json['photo_url'] as String?,
   );
 
   static const _unexpected =

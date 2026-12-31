@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../home/home_style.dart';
+import '../home/widgets/photo.dart';
 import 'owner_shop_service.dart';
+import 'photo_picker.dart';
 
 class ShopProfileScreen extends StatefulWidget {
   const ShopProfileScreen({
@@ -16,6 +19,7 @@ class ShopProfileScreen extends StatefulWidget {
     this.onShopChanged,
     this.onRetry,
     this.client,
+    this.pickImage,
   });
   final VoidCallback onManageMenu, onAccount;
 
@@ -33,6 +37,9 @@ class ShopProfileScreen extends StatefulWidget {
 
   /// HTTP client for the shop API; tests pass a mock.
   final http.Client? client;
+
+  /// Replaces the phone's photo picker in tests.
+  final Future<XFile?> Function()? pickImage;
   @override
   State<ShopProfileScreen> createState() => _ShopProfileScreenState();
 }
@@ -257,6 +264,26 @@ class _ShopProfileScreenState extends State<ShopProfileScreen> {
     }
   }
 
+  Future<void> _changePhoto() async {
+    setState(() => _saving = true);
+    try {
+      final photo = await pickPhoto(widget.pickImage);
+      if (photo == null) return;
+      final updated = await OwnerShopService.uploadShopPhoto(
+        photo,
+        client: widget.client,
+      );
+      widget.onShopChanged?.call(updated);
+      if (mounted) _toast('Shop photo saved.');
+    } on ShopException catch (e) {
+      if (mounted) _toast(e.message);
+    } catch (e) {
+      if (mounted) _toast(photoError(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _setOpen(bool open) async {
     setState(() => _saving = true);
     try {
@@ -302,17 +329,28 @@ class _ShopProfileScreenState extends State<ShopProfileScreen> {
       padding: const EdgeInsets.all(20),
       children: [
         Container(
-          height: 140,
+          height: shop?.photoUrl == null ? 140 : 200,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: HomeStyle.surface,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: const Icon(
-            Icons.storefront_outlined,
-            size: 56,
-            color: HomeStyle.orange,
-          ),
+          child: shop?.photoUrl == null
+              ? const Icon(
+                  Icons.storefront_outlined,
+                  size: 56,
+                  color: HomeStyle.orange,
+                )
+              : Photo(shop!.photoUrl!, icon: Icons.storefront_outlined),
         ),
+        if (shop != null)
+          TextButton.icon(
+            onPressed: _saving ? null : _changePhoto,
+            icon: const Icon(Icons.upload_outlined, size: 16),
+            label: Text(
+              shop.photoUrl == null ? 'Add shop photo' : 'Change shop photo',
+            ),
+          ),
         const SizedBox(height: 20),
         if (shop == null) ...[
           const Text(

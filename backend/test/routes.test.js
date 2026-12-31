@@ -12,12 +12,27 @@ const dbPath = require.resolve('../src/config/db');
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   query: async (sql, values) => {
     queries.push({ sql, values });
+    if (/set photo_url/i.test(sql)) return { rows: [{ id: values[1], photo_url: values[0] }] };
+    if (/set is_deleted/i.test(sql)) return { rows: [{ id: values[0] }] };
+    if (/select photo_url from menu_items/i.test(sql)) return { rows: values[0] === ITEM_ID ? [{ photo_url: 'https://supabase.test/avatars/old.png' }] : [] };
     if (/update menu_items/i.test(sql)) return { rows: [{ id: values[4], is_available: values[3] }] };
-    if (/delete from menu_items/i.test(sql)) return { rows: [{ id: values[0] }] };
     if (/from menu_items/i.test(sql)) return { rows: [] };
     if (/from shops/i.test(sql)) return { rows: [shop] };
     return { rows: [] };
   },
+}};
+
+process.env.SUPABASE_URL = 'https://supabase.test';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
+const uploads = [];
+const removed = [];
+const supabasePath = require.resolve('@supabase/supabase-js');
+require.cache[supabasePath] = { id: supabasePath, filename: supabasePath, loaded: true, exports: {
+  createClient: () => ({ storage: { from: (bucket) => ({
+    upload: async (path) => { uploads.push(path); return { error: null }; },
+    getPublicUrl: (path) => ({ data: { publicUrl: `https://supabase.test/${bucket}/${path}` } }),
+    remove: async (paths) => { removed.push(...paths); return { error: null }; },
+  }) } }),
 }};
 const app = require('../src/app');
 
@@ -108,4 +123,28 @@ test('owners can delete a menu item', () => withServer(async (base) => {
   });
   assert.equal(res.status, 200);
   assert.equal((await res.json()).message, 'Item deleted successfully');
+}));
+
+test('owners can add photos to their shop and menu items', () => withServer(async (base) => {
+  const send = (path, { role = 'shop_owner', type = 'image/png' } = {}) => {
+    const body = new FormData();
+    if (type) body.append('photo', new Blob(['image'], { type }), 'photo');
+    return fetch(`${base}${path}`, { method: 'PUT', headers: { Authorization: bearer(role) }, body });
+  };
+
+  const item = await send(`/menu/${ITEM_ID}/photo`);
+  assert.equal(item.status, 200);
+  assert.match(uploads[0], new RegExp(`^menu/${ITEM_ID}/\\d+\\.png$`));
+  assert.equal((await item.json()).photo_url, `https://supabase.test/avatars/${uploads[0]}`);
+  // The photo it replaces is deleted.
+  assert.deepEqual(removed, ['old.png']);
+
+  assert.equal((await send('/shops/mine/photo')).status, 200);
+  assert.match(uploads[1], new RegExp(`^shops/${SHOP_ID}/`));
+
+  assert.equal((await send(`/menu/${SHOP_ID}/photo`)).status, 404);
+  assert.equal((await send('/shops/mine/photo', { type: 'text/plain' })).status, 400);
+  assert.equal((await send('/shops/mine/photo', { type: null })).status, 400);
+  assert.equal((await send('/shops/mine/photo', { role: 'student' })).status, 403);
+  assert.equal(uploads.length, 2);
 }));

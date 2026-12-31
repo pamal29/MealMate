@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../home/home_style.dart';
+import '../home/widgets/photo.dart';
 import 'live_orders.dart';
 import 'preview_orders.dart';
 import 'student_api.dart';
@@ -133,12 +134,7 @@ class OrderSummary extends StatelessWidget {
                 if (images && line.image != null) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.asset(
-                      line.image!,
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                    ),
+                    child: Photo(line.image!, width: 48, height: 48),
                   ),
                   const SizedBox(width: 10),
                 ],

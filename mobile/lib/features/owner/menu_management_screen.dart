@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../home/home_style.dart';
 import 'food_editor_screen.dart';
 import 'owner_shop_service.dart';
 import '../home/widgets/category_chips.dart';
+import '../home/widgets/photo.dart';
 
 class MenuManagementScreen extends StatefulWidget {
   const MenuManagementScreen({
@@ -13,6 +15,7 @@ class MenuManagementScreen extends StatefulWidget {
     this.isPreview = true,
     this.shopName,
     this.client,
+    this.pickImage,
   });
   final ValueChanged<int>? onNavigate;
 
@@ -23,6 +26,9 @@ class MenuManagementScreen extends StatefulWidget {
 
   /// HTTP client for the menu API; tests pass a mock.
   final http.Client? client;
+
+  /// Replaces the phone's photo picker in tests.
+  final Future<XFile?> Function()? pickImage;
   @override
   State<MenuManagementScreen> createState() => _MenuManagementScreenState();
 }
@@ -92,7 +98,7 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
     row['description'] as String? ?? '',
     num.tryParse('${row['price']}') ?? 0,
     parseCategory(row['category']),
-    null,
+    row['photo_url'] as String?,
     available: row['is_available'] != false,
     id: '${row['id']}',
   );
@@ -101,10 +107,16 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
 
-  /// Saves a dish from the editor; errors keep the editor open.
+  /// Why the last saved dish's photo was not uploaded.
+  String? _photoProblem;
+
+  /// Saves a dish from the editor; errors keep the editor open. A failed photo
+  /// does not, because the dish is already saved and would be added twice.
   Future<void> _saveLive(MenuDish dish) async {
     final description = dish.description.isEmpty ? null : dish.description;
-    if (dish.id == null) {
+    var id = dish.id;
+    _photoProblem = null;
+    if (id == null) {
       final row = await OwnerShopService.addItem(
         name: dish.name,
         description: dish.description,
@@ -112,17 +124,18 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
         category: dish.category,
         client: widget.client,
       );
+      id = '${row['id']}';
       // New items start available; the add route does not take the flag.
       if (!dish.available) {
         await OwnerShopService.updateItem(
-          '${row['id']}',
+          id,
           isAvailable: false,
           client: widget.client,
         );
       }
     } else {
       await OwnerShopService.updateItem(
-        dish.id!,
+        id,
         name: dish.name,
         description: description,
         price: dish.price,
@@ -130,6 +143,17 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
         isAvailable: dish.available,
         client: widget.client,
       );
+    }
+    if (dish.photo case final photo?) {
+      try {
+        await OwnerShopService.uploadItemPhoto(
+          id,
+          photo,
+          client: widget.client,
+        );
+      } on ShopException catch (e) {
+        _photoProblem = e.message;
+      }
     }
   }
 
@@ -158,13 +182,19 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
           onNavigate: widget.onNavigate,
           isPreview: widget.isPreview,
           shopName: widget.shopName,
+          pickImage: widget.pickImage,
           onSave: widget.isPreview ? null : _saveLive,
         ),
       ),
     );
     if (saved == null || !mounted) return;
     if (!widget.isPreview) {
-      _toast(dish == null ? '${saved.name} added.' : '${saved.name} updated.');
+      final done = dish == null ? 'added' : 'updated';
+      _toast(
+        _photoProblem == null
+            ? '${saved.name} $done.'
+            : '${saved.name} $done, but its photo was not: $_photoProblem',
+      );
       await _load();
       return;
     }
@@ -364,12 +394,7 @@ class _MenuManagementScreenState extends State<MenuManagementScreen> {
                                     size: 38,
                                   ),
                                 )
-                              : Image.asset(
-                                  dish.image!,
-                                  width: 70,
-                                  height: 76,
-                                  fit: BoxFit.cover,
-                                ),
+                              : Photo(dish.image!, width: 70, height: 76),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

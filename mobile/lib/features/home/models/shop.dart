@@ -5,6 +5,8 @@ class Shop {
   final String location;
   final bool isOpen;
   final double rating;
+
+  /// A photo bundled with the app or an http address; empty for none.
   final String imageAsset;
   final String preparationTime;
 

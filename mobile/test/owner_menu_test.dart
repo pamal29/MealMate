@@ -165,7 +165,6 @@ void main() {
 
     await tester.tap(find.text('+ New Item'));
     await tester.pumpAndSettle();
-    expect(find.text('Food image'), findsNothing);
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Fish Bun');
     await tester.enterText(find.byType(TextFormField).at(1), 'Spicy fish');

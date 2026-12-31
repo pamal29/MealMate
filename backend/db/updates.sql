@@ -38,3 +38,10 @@ alter table menu_items add column if not exists category text not null
 -- Order statuses are pending, accepted and cancelled; the later steps were removed
 update orders set status = 'accepted'
   where status::text in ('preparing', 'ready', 'collected');
+
+-- Shop and food photos
+alter table shops add column if not exists photo_url text;
+alter table menu_items add column if not exists photo_url text;
+
+-- Deleted menu items are hidden but kept, because past orders refer to them
+alter table menu_items add column if not exists is_deleted boolean not null default false;

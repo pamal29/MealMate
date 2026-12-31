@@ -46,6 +46,7 @@ create table shops (
   -- Students only see approved shops; an admin decides.
   approval_status text not null default 'pending'
              check (approval_status in ('pending', 'approved', 'rejected')),
+  photo_url  text,
   created_at timestamptz not null default now()
 );
 
@@ -58,6 +59,9 @@ create table menu_items (
   category     text not null default 'Other'
                check (category in ('Rice & Curry', 'Short Eats', 'Beverages', 'Other')),
   is_available boolean not null default true,
+  photo_url    text,
+  -- Deleted items are hidden but kept, because past orders refer to them.
+  is_deleted   boolean not null default false,
   created_at   timestamptz not null default now()
 );
 create index menu_items_shop_id_idx on menu_items (shop_id);

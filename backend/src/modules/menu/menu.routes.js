@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db = require('../../config/db');
 const { requireAuth, requireRole } = require('../../middleware/auth');
+const { photosConfigured, readPhoto, storePhoto, removePhoto } = require('../../config/photos');
 
 router.use(requireAuth, requireRole('shop_owner')); 
 
@@ -52,7 +53,7 @@ router.get('/mine', async (req, res) => {
   }
 
   const result = await db.query(
-    'select * from menu_items where shop_id = $1 order by created_at desc',
+    'select * from menu_items where shop_id = $1 and not is_deleted order by created_at desc',
     [shopId]
   );
   res.json(result.rows);
@@ -94,6 +95,7 @@ router.put('/:id', async (req, res) => {
           is_available = coalesce($4, is_available),
           category = coalesce($7, category)
       where id = $5
+        and not is_deleted
         and shop_id = (select id from shops where owner_id = $6)
       returning *`,
     [
@@ -121,9 +123,12 @@ router.delete('/:id', async (req, res) => {
   }
 
   const result = await db.query(
-    `delete from menu_items
-    where id = $1
-     and shop_id = (select id from shops where owner_id = $2)
+    // Kept in the table, because past orders still show the item.
+    `update menu_items
+     set is_deleted = true, is_available = false
+     where id = $1
+       and not is_deleted
+       and shop_id = (select id from shops where owner_id = $2)
      returning id`,
      [id, req.user.id]
   );
@@ -132,6 +137,37 @@ router.delete('/:id', async (req, res) => {
     return res.status(404).json({ message: 'Item not found' });
   }
   res.json({ message: 'Item deleted successfully' });
+});
+
+// Adds or replaces the item's photo
+router.put('/:id/photo', readPhoto('photo', 5), async (req, res) => {
+  const { id } = req.params;
+  if (!UUID_RE.test(id)) {
+    return res.status(400).json({ message: 'Invalid item ID format' });
+  }
+  if (!req.file) return res.status(400).json({ message: 'A photo is required' });
+  if (!photosConfigured()) {
+    return res.status(503).json({ message: 'Photo uploads are not set up yet' });
+  }
+
+  const found = await db.query(
+    `select photo_url from menu_items
+     where id = $1
+       and not is_deleted
+       and shop_id = (select id from shops where owner_id = $2)`,
+    [id, req.user.id]
+  );
+  if (found.rows.length === 0) {
+    return res.status(404).json({ message: 'Item not found' });
+  }
+
+  const url = await storePhoto(`menu/${id}`, req.file);
+  const result = await db.query(
+    'update menu_items set photo_url = $1 where id = $2 returning *',
+    [url, id]
+  );
+  removePhoto(found.rows[0].photo_url);
+  res.json(result.rows[0]);
 });
 
 

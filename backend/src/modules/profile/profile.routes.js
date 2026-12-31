@@ -1,43 +1,8 @@
 const router = require('express').Router();
 const bcrypt = require('bcrypt');
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const db = require('../../config/db');
 const { requireAuth, requireRole } = require('../../middleware/auth');
-
-const { createClient } = require('@supabase/supabase-js');
-const BUCKET = 'avatars';
-
-// Created on first use, so the API still starts without Supabase settings.
-let storageClient;
-function avatars() {
-  storageClient ??= createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
-  return storageClient.storage.from(BUCKET);
-}
-
-const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 2 * 1024 * 1024 },
-  fileFilter: (req, file, cb) =>
-    EXT[file.mimetype] ? cb(null, true) : cb(new Error('INVALID_IMAGE')),
-});
-
-function handleUpload(req, res, next) {
-  upload.single('profile_picture')(req, res, (err) => {
-    if (!err) return next();
-    if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ message: 'Image must be 2MB or smaller' });
-    }
-    if (err.message === 'INVALID_IMAGE') {
-      return res.status(400).json({ message: 'Only JPG, PNG or WebP images are allowed' });
-    }
-    console.error(err);
-    res.status(400).json({ message: 'Upload failed' });
-  });
-}
+const { readPhoto, storePhoto, removePhoto } = require('../../config/photos');
 
 router.get('/', requireAuth, requireRole('student'), async (req, res) => {
   try {
@@ -53,7 +18,7 @@ router.get('/', requireAuth, requireRole('student'), async (req, res) => {
   }
 });
 
-router.patch('/', requireAuth, requireRole('student'), handleUpload, async (req, res) => {
+router.patch('/', requireAuth, requireRole('student'), readPhoto('profile_picture', 2), async (req, res) => {
   const fail = (status, message) => res.status(status).json({ message });
 
   try {
@@ -115,16 +80,15 @@ router.patch('/', requireAuth, requireRole('student'), handleUpload, async (req,
     }
 
     // profile picture
-    let uploadedPath;
+    let photoUrl;
     if (req.file) {
-      uploadedPath = `${req.user.id}/${Date.now()}${EXT[req.file.mimetype]}`;
-      const { error } = await avatars()
-        .upload(uploadedPath, req.file.buffer, { contentType: req.file.mimetype });
-      if (error) {
-        console.error(error);
+      try {
+        photoUrl = await storePhoto(req.user.id, req.file);
+      } catch (err) {
+        console.error(err);
         return fail(500, 'Could not upload image');
       }
-      add('profile_picture', avatars().getPublicUrl(uploadedPath).data.publicUrl);
+      add('profile_picture', photoUrl);
     }
 
     if (sets.length === 0) return fail(400, 'Nothing to update');
@@ -138,15 +102,12 @@ router.patch('/', requireAuth, requireRole('student'), handleUpload, async (req,
         values
       );
     } catch (e) {
-      if (uploadedPath) await avatars().remove([uploadedPath]);
+      await removePhoto(photoUrl);
       throw e; 
     }
 
     // delete the previous picture
-    if (uploadedPath && user.profile_picture) {
-      const old = user.profile_picture.split(`/${BUCKET}/`)[1];
-      if (old) avatars().remove([old]).catch(() => {});
-    }
+    if (photoUrl) removePhoto(user.profile_picture);
 
     res.json({ user: result.rows[0] });
   } catch (err) {

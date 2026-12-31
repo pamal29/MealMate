@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../home/home_style.dart';
 import '../home/widgets/category_chips.dart';
+import '../home/widgets/photo.dart';
 import 'checkout_screen.dart';
 import 'ordering_widgets.dart';
 import 'student_api.dart';
@@ -91,11 +92,11 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
                     ),
                   )
                 else
-                  Image.asset(
+                  Photo(
                     widget.tray.shop.imageAsset,
                     height: 255,
                     width: double.infinity,
-                    fit: BoxFit.cover,
+                    icon: Icons.storefront_outlined,
                   ),
                 const Positioned.fill(
                   child: DecoratedBox(

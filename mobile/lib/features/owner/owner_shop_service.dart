@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../auth/auth_service.dart';
+import 'photo_picker.dart' show isJpg;
 
 /// The signed-in owner's shop, as returned by `/api/shops/mine`.
 class OwnerShop {
@@ -14,6 +17,7 @@ class OwnerShop {
     required this.location,
     required this.isOpen,
     this.approval = 'approved',
+    this.photoUrl,
   });
 
   factory OwnerShop.fromJson(Map<String, dynamic> json) => OwnerShop(
@@ -23,6 +27,7 @@ class OwnerShop {
     location: json['location'] as String? ?? '',
     isOpen: json['is_open'] != false,
     approval: json['approval_status'] as String? ?? 'approved',
+    photoUrl: json['photo_url'] as String?,
   );
 
   final String id, name, category, location;
@@ -30,6 +35,7 @@ class OwnerShop {
 
   /// `pending`, `approved` or `rejected`. Students only see approved shops.
   final String approval;
+  final String? photoUrl;
 }
 
 /// Shop and menu endpoints for shop owners (`/api/shops/mine`, `/api/menu`).
@@ -82,6 +88,16 @@ class OwnerShopService {
         },
         client: client,
       ),
+    ),
+  );
+
+  /// Adds or replaces the shop's photo.
+  static Future<OwnerShop> uploadShopPhoto(
+    Uint8List photo, {
+    http.Client? client,
+  }) async => OwnerShop.fromJson(
+    _map(
+      await _send('PUT', '/api/shops/mine/photo', photo: photo, client: client),
     ),
   );
 
@@ -139,6 +155,13 @@ class OwnerShopService {
     ),
   );
 
+  /// Adds or replaces the item's photo.
+  static Future<void> uploadItemPhoto(
+    String id,
+    Uint8List photo, {
+    http.Client? client,
+  }) => _send('PUT', '/api/menu/$id/photo', photo: photo, client: client);
+
   static Future<void> deleteItem(String id, {http.Client? client}) =>
       _send('DELETE', '/api/menu/$id', client: client);
 
@@ -154,6 +177,7 @@ class OwnerShopService {
     String method,
     String path, {
     Map<String, dynamic>? body,
+    Uint8List? photo,
     http.Client? client,
   }) async {
     final bearer = AuthService.token;
@@ -166,15 +190,33 @@ class OwnerShopService {
     }
     final transport = client ?? http.Client();
     try {
-      final request = http.Request(method, Uri.parse('$base$path'))
-        ..headers['Authorization'] = 'Bearer $bearer';
-      if (body != null) {
-        request
-          ..headers['Content-Type'] = 'application/json'
-          ..body = jsonEncode(body);
+      final uri = Uri.parse('$base$path');
+      final http.BaseRequest request;
+      if (photo != null) {
+        final type = isJpg(photo) ? 'jpeg' : 'png';
+        request = http.MultipartRequest(method, uri)
+          ..files.add(
+            http.MultipartFile.fromBytes(
+              'photo',
+              photo,
+              filename: 'photo.$type',
+              contentType: MediaType('image', type),
+            ),
+          );
+      } else {
+        final plain = http.Request(method, uri);
+        if (body != null) {
+          plain
+            ..headers['Content-Type'] = 'application/json'
+            ..body = jsonEncode(body);
+        }
+        request = plain;
       }
+      request.headers['Authorization'] = 'Bearer $bearer';
       final response = await http.Response.fromStream(
-        await transport.send(request).timeout(const Duration(seconds: 20)),
+        await transport
+            .send(request)
+            .timeout(Duration(seconds: photo == null ? 20 : 60)),
       );
       if (response.statusCode == 401) {
         AuthService.logout();
