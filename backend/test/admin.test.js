@@ -14,6 +14,7 @@ const student = {
 };
 const queries = [];
 let loginRow = null;
+let tokenUserActive = true;
 const dbPath = require.resolve('../src/config/db');
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   query: async (sql, values) => {
@@ -21,6 +22,7 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
     if (/update users/i.test(sql)) {
       return { rows: values[1] === USER_ID ? [{ ...student, is_active: values[0] }] : [] };
     }
+    if (/select is_active from users/i.test(sql)) return { rows: [{ is_active: tokenUserActive }] };
     if (/from users where email/i.test(sql)) return { rows: loginRow ? [loginRow] : [] };
     if (/from users/i.test(sql)) return { rows: [student] };
     if (/update shops/i.test(sql)) {
@@ -113,6 +115,17 @@ test('account status changes are validated', () => withServer(async (base) => {
   const missing = '55555555-5555-4555-8555-555555555555';
   assert.equal((await patchStatus(base, missing, { is_active: false })).status, 404);
   assert.equal((await patchStatus(base, USER_ID, { is_active: false }, 'student')).status, 403);
+}));
+
+test('a deactivated user is refused even with a valid token', () => withServer(async (base) => {
+  const profile = () => fetch(`${base}/auth/me`, { headers: { Authorization: bearer('student', USER_ID) } });
+  assert.equal((await profile()).status, 200);
+  tokenUserActive = false;
+  try {
+    const blocked = await profile();
+    assert.equal(blocked.status, 401);
+    assert.match((await blocked.json()).message, /deactivated/);
+  } finally { tokenUserActive = true; }
 }));
 
 test('deactivated users cannot sign in', () => withServer(async (base) => {
