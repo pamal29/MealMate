@@ -30,5 +30,7 @@ for faster pre-ordering. IS5109 – IS Project for Community (Group 12).
     flutter pub get
     flutter run
 
+See the [setup guide](docs/setup.md) for the database, settings and Android.
+
 ## Contributing
 See [CONTRIBUTING.md](CONTRIBUTING.md).
