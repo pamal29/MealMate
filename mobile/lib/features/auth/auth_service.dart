@@ -4,7 +4,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-/// Sessions stay in memory and are cleared on logout or an expired token.
+/// Keeps the session between runs of the app. Reads null when there is none.
+abstract class SessionStore {
+  Future<String?> read();
+  Future<void> write(String? session);
+}
+
+/// The session is cleared on logout or an expired token.
 class AuthService {
   static const _configuredUrl = String.fromEnvironment('API_BASE_URL');
   static String get apiBaseUrl => _configuredUrl.isNotEmpty
@@ -16,6 +22,46 @@ class AuthService {
       : 'http://localhost:3000';
   static String? token;
   static Map<String, dynamic>? user;
+
+  /// Set by main(); without it the session only lasts until the app closes.
+  static SessionStore? store;
+  static Future<void> _lastWrite = Future.value();
+
+  /// Saves the current session, one write at a time so they stay in order.
+  static void _persist() {
+    final target = store;
+    if (target == null) return;
+    final session = token == null
+        ? null
+        : jsonEncode({'token': token, 'user': user});
+    _lastWrite = _lastWrite.then((_) => target.write(session)).catchError((
+      Object e,
+    ) {
+      debugPrint('Session was not saved: $e');
+    });
+  }
+
+  /// Signs back in with the saved session, if there is one. The server is
+  /// asked whether it is still valid; without a connection it is kept.
+  static Future<void> restore({http.Client? client}) async {
+    try {
+      final saved = await store?.read();
+      if (saved == null) return;
+      final data = jsonDecode(saved) as Map<String, dynamic>;
+      final savedUser = data['user'] as Map<String, dynamic>;
+      token = data['token'] as String;
+      user = savedUser;
+    } catch (e) {
+      debugPrint('Saved session could not be read: $e');
+      logout();
+      return;
+    }
+    try {
+      await profile(client: client).timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // An expired session was cleared by the request; otherwise carry on.
+    }
+  }
 
   /// Called after every sign-in, and when the user chooses to sign out.
   static void Function()? onSignIn, onSignOut;
@@ -29,6 +75,7 @@ class AuthService {
   static void logout() {
     token = null;
     user = null;
+    _persist();
   }
 
   static Future<Map<String, dynamic>> _request(
@@ -110,6 +157,7 @@ class AuthService {
     }
     token = data['token'] as String;
     user = data['user'] as Map<String, dynamic>;
+    _persist();
     onSignIn?.call();
   }
 
@@ -208,7 +256,9 @@ class AuthService {
     if (!profile.containsKey('phone') && user?['phone'] != null) {
       profile['phone'] = user!['phone'];
     }
-    return user = profile;
+    user = profile;
+    _persist();
+    return profile;
   }
 }
 
