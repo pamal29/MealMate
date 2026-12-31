@@ -94,19 +94,6 @@ class OwnerOrdersService {
     client: client,
   );
 
-  /// Moves an accepted order to its next step: `preparing`, `ready` or
-  /// `collected`. The backend notifies the student of the first two.
-  static Future<void> advance(
-    String orderId,
-    String status, {
-    http.Client? client,
-  }) => _send(
-    'PATCH',
-    '/api/orders/$orderId/status',
-    body: {'status': status},
-    client: client,
-  );
-
   static const _unexpected =
       'The server returned an unexpected response. Please try again.';
 
@@ -153,14 +140,8 @@ class OwnerOrdersService {
         );
       }
       if (response.statusCode == 404 && method == 'PATCH') {
-        final answering = const {
-          'accepted',
-          'cancelled',
-        }.contains(body?['status']);
-        throw OrdersException(
-          answering
-              ? 'This order was already handled or cancelled by the student.'
-              : 'This order was already updated.',
+        throw const OrdersException(
+          'This order was already handled or cancelled by the student.',
           stale: true,
         );
       }

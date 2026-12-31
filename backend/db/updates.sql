@@ -34,3 +34,7 @@ alter table devices enable row level security;
 -- Menu categories: items that already exist go under Other
 alter table menu_items add column if not exists category text not null
   default 'Other' check (category in ('Rice & Curry', 'Short Eats', 'Beverages', 'Other'));
+
+-- Order statuses are pending, accepted and cancelled; the later steps were removed
+update orders set status = 'accepted'
+  where status::text in ('preparing', 'ready', 'collected');

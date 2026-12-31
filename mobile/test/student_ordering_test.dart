@@ -296,11 +296,11 @@ void main() {
     expect(find.text('Cancel order'), findsNothing);
   });
 
-  testWidgets('an open order follows the shop until it is collected', (
+  testWidgets('a waiting order updates when the shop accepts it', (
     tester,
   ) async {
     _tallScreen(tester);
-    final api = _FakeStudentApi();
+    final api = _FakeStudentApi()..shopStatus = 'pending';
     StudentApi.client = api.client;
     await tester.pumpWidget(
       const MaterialApp(
@@ -310,25 +310,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('#D0000002'));
     await tester.pumpAndSettle();
+    expect(find.text('• Pending'), findsOneWidget);
+
+    api.shopStatus = 'accepted';
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
     expect(find.text('• Confirmed'), findsOneWidget);
     expect(find.textContaining('Ready around'), findsOneWidget);
-    expect(find.text('Collect from the shop when ready'), findsOneWidget);
+    expect(find.text('Preparing'), findsNothing);
+    expect(find.text('Cancel order'), findsNothing);
 
-    for (final (status, label) in const [
-      ('preparing', '• Preparing'),
-      ('ready', '• Ready'),
-      ('collected', '• Collected'),
-    ]) {
-      api.shopStatus = status;
-      await tester.pump(const Duration(seconds: 30));
-      await tester.pumpAndSettle();
-      expect(find.text(label), findsOneWidget);
-    }
-    expect(find.textContaining('Ready around'), findsNothing);
-    expect(find.byIcon(Icons.check_circle), findsNWidgets(4));
-    expect(find.text('You have collected this order.'), findsOneWidget);
-
-    // A finished order is no longer refreshed.
+    // An answered order cannot change, so it is no longer refreshed.
     final before = api.requests.length;
     await tester.pump(const Duration(seconds: 90));
     expect(api.requests, hasLength(before));

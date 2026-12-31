@@ -131,11 +131,14 @@ void main() {
       findsOneWidget,
     );
 
-    // The list reloads; the order moves to the ones in progress.
+    // The list reloads; the order moves to the accepted ones.
     expect(find.text('0 new'), findsOneWidget);
-    await tester.tap(find.text('In progress 1'));
+    await tester.tap(find.text('Accepted 1'));
     await tester.pumpAndSettle();
+    expect(find.text('Accepted Orders'), findsOneWidget);
     expect(find.textContaining('Accepted · Pickup'), findsOneWidget);
+    // Accepting is the last step.
+    expect(find.byType(FilledButton).hitTestable(), findsNothing);
   });
 
   testWidgets('cancelling the pickup dialog sends nothing', (tester) async {
@@ -165,9 +168,10 @@ void main() {
 
     final body = jsonDecode(api.patches.single.body) as Map<String, dynamic>;
     expect(body, {'status': 'cancelled'});
-    await tester.tap(find.text('History'));
+    await tester.tap(find.text('Cancelled'));
     await tester.pumpAndSettle();
-    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.text('Cancelled Orders'), findsOneWidget);
+    expect(find.text('Nuwan Perera'), findsOneWidget);
   });
 
   testWidgets('an order already handled elsewhere shows a message', (
@@ -187,80 +191,6 @@ void main() {
     );
     // It reloads the list after the failed action.
     expect(api.orderGets, hasLength(2));
-  });
-
-  testWidgets('an accepted order is prepared, readied and collected', (
-    tester,
-  ) async {
-    final api = _FakeOrdersApi();
-    api.orders.first['status'] = 'accepted';
-    await _pumpDashboard(tester, api);
-    await tester.tap(find.text('In progress 1'));
-    await tester.pumpAndSettle();
-
-    for (final (button, status, label) in const [
-      ('Start preparing', 'preparing', 'Preparing'),
-      ('Mark as ready', 'ready', 'Ready for pickup'),
-    ]) {
-      await tester.tap(find.text(button));
-      await tester.pumpAndSettle();
-      expect(jsonDecode(api.patches.last.body), {'status': status});
-      expect(find.text(label), findsOneWidget);
-      expect(
-        find.textContaining('The student has been notified.'),
-        findsOneWidget,
-      );
-    }
-
-    await tester.tap(find.text('Mark as collected'));
-    await tester.pumpAndSettle();
-    expect(jsonDecode(api.patches.last.body), {'status': 'collected'});
-    expect(find.text('No orders in progress.'), findsOneWidget);
-    await tester.tap(find.text('History'));
-    await tester.pumpAndSettle();
-    expect(find.text('Collected'), findsOneWidget);
-    expect(find.byType(FilledButton).hitTestable(), findsNothing);
-  });
-
-  testWidgets('a step already taken elsewhere reloads the order', (
-    tester,
-  ) async {
-    final api = _FakeOrdersApi(patchStatusCode: 404);
-    api.orders.first['status'] = 'accepted';
-    await _pumpDashboard(tester, api);
-    await tester.tap(find.text('In progress 1'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start preparing'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('This order was already updated.'), findsOneWidget);
-    expect(api.orderGets, hasLength(2));
-  });
-
-  testWidgets('preview orders go through the same steps with undo', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 1260);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      const MaterialApp(home: OwnerDashboardScreen(isPreview: true)),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm Order').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('In progress 1'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start preparing'));
-    await tester.pumpAndSettle();
-    expect(find.text('Preparing · Preview'), findsOneWidget);
-    expect(find.text('Mark as ready'), findsOneWidget);
-
-    await tester.tap(find.text('Undo'));
-    await tester.pumpAndSettle();
-    expect(find.text('Confirmed · Preview'), findsOneWidget);
-    expect(find.text('Start preparing'), findsOneWidget);
   });
 
   testWidgets('without a session it asks the owner to sign in', (tester) async {

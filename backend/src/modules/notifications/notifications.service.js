@@ -19,29 +19,6 @@ async function notifyOrderStatus(executor, order) {
     });
   }
 
-  if (order.status === 'preparing') {
-    return createNotification(executor, {
-      userId: order.student_id,
-      orderId: order.id,
-      type: 'order_preparing',
-      title: 'Order being prepared',
-      body: 'The shop has started preparing your order.',
-    });
-  }
-
-  if (order.status === 'ready') {
-    return createNotification(executor, {
-      userId: order.student_id,
-      orderId: order.id,
-      type: 'order_ready',
-      title: 'Order ready',
-      body: 'Your order is ready. You can collect it from the shop now.',
-    });
-  }
-
-  // The student is at the counter when this happens, so there is nothing to tell them.
-  if (order.status === 'collected') return null;
-
   return createNotification(executor, {
     userId: order.student_id,
     orderId: order.id,

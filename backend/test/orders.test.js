@@ -10,11 +10,11 @@ let notifications = [];
 
 const query = async (sql, values) => {
   if (/update orders/i.test(sql)) {
-    const [status, pickup, minutes, id, previous, owner] = values;
-    if (id !== ORDER_ID || order.status !== previous || owner !== 'owner-1') return { rows: [] };
+    const [status, pickup, minutes, id, owner] = values;
+    if (id !== ORDER_ID || order.status !== 'pending' || owner !== 'owner-1') return { rows: [] };
     order.status = status;
-    order.pickup_time = pickup ?? order.pickup_time;
-    order.estimated_minutes = minutes ?? order.estimated_minutes;
+    order.pickup_time = pickup;
+    order.estimated_minutes = minutes;
     return { rows: [{ ...order }] };
   }
   if (/insert into notifications/i.test(sql)) {
@@ -53,47 +53,36 @@ async function withServer(run) {
   } finally { await new Promise(resolve => server.close(resolve)); }
 }
 
-test('an order moves from pending to collected and tells the student', () => withServer(async (move) => {
+test('accepting a pending order sets a pickup time and tells the student', () => withServer(async (move) => {
   reset('pending');
-  const accepted = await move('accepted', { estimated_minutes: 20 });
-  assert.equal(accepted.status, 200);
-  const pickup = (await accepted.json()).order.pickup_time;
-  assert.ok(pickup);
-
-  for (const status of ['preparing', 'ready', 'collected']) {
-    const res = await move(status);
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.order.status, status);
-    // The promised pickup time survives the later steps.
-    assert.equal(body.order.pickup_time, pickup);
-    assert.equal(body.order.student_id, undefined);
-  }
-
-  assert.deepEqual(notifications.map(n => n.type), ['order_accepted', 'order_preparing', 'order_ready']);
-  assert.ok(notifications.every(n => n.userId === 'student-1' && n.orderId === ORDER_ID));
+  const res = await move('accepted', { estimated_minutes: 20 });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.order.status, 'accepted');
+  assert.ok(body.order.pickup_time);
+  assert.equal(body.order.student_id, undefined);
+  assert.deepEqual(notifications, [{ userId: 'student-1', orderId: ORDER_ID, type: 'order_accepted' }]);
 }));
 
-test('steps cannot be skipped, repeated or reversed', () => withServer(async (move) => {
-  for (const [from, to] of [
-    ['pending', 'preparing'], ['accepted', 'ready'], ['ready', 'ready'],
-    ['ready', 'preparing'], ['preparing', 'cancelled'], ['collected', 'accepted'],
-  ]) {
-    reset(from);
-    assert.equal((await move(to)).status, 404, `${from} -> ${to}`);
-    assert.equal(order.status, from);
+test('an answered order cannot be changed again', () => withServer(async (move) => {
+  for (const from of ['accepted', 'cancelled']) {
+    for (const to of ['accepted', 'cancelled']) {
+      reset(from);
+      assert.equal((await move(to)).status, 404, `${from} -> ${to}`);
+      assert.equal(order.status, from);
+    }
   }
   assert.deepEqual(notifications, []);
 }));
 
 test('unknown statuses and other users are refused', () => withServer(async (move) => {
-  reset('accepted');
-  for (const status of ['pending', 'done', 'toString', undefined]) {
+  reset('pending');
+  for (const status of ['pending', 'preparing', 'ready', 'collected', 'toString', undefined]) {
     assert.equal((await move(status)).status, 400);
   }
-  assert.equal((await move('preparing', { role: 'student' })).status, 403);
-  assert.equal((await move('preparing', { id: 'owner-2' })).status, 404);
-  assert.equal(order.status, 'accepted');
+  assert.equal((await move('accepted', { role: 'student' })).status, 403);
+  assert.equal((await move('accepted', { id: 'owner-2' })).status, 404);
+  assert.equal(order.status, 'pending');
 }));
 
 test('rejecting a pending order still notifies the student', () => withServer(async (move) => {

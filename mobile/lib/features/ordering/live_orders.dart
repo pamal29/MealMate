@@ -89,9 +89,6 @@ class LiveOrders extends ChangeNotifier {
       ],
       status: switch (json['status']) {
         'accepted' => OrderStatus.confirmed,
-        'preparing' => OrderStatus.preparing,
-        'ready' => OrderStatus.ready,
-        'collected' => OrderStatus.collected,
         'rejected' => OrderStatus.rejected,
         'cancelled' => OrderStatus.cancelled,
         _ => OrderStatus.pending,

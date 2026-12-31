@@ -68,8 +68,7 @@ create table orders (
   shop_id           uuid not null references shops (id),
   -- A shop rejecting an order also stores 'cancelled'.
   status            text not null default 'pending'
-                    check (status in ('pending', 'accepted', 'preparing',
-                                      'ready', 'collected', 'cancelled')),
+                    check (status in ('pending', 'accepted', 'cancelled')),
   total             numeric(10, 2) not null check (total >= 0),
   note              text check (char_length(note) <= 200),
   estimated_minutes integer check (estimated_minutes between 5 and 180),
