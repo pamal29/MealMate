@@ -134,8 +134,8 @@ class _StudentOrdersScreenState extends State<StudentOrdersScreen> {
       final orders = widget.isPreview
           ? PreviewOrders.instance.orders
           : live.orders;
-      final active = orders.where((o) => !o.closed).toList();
-      final previous = orders.where((o) => o.closed).toList();
+      final active = orders.where((o) => !o.past).toList();
+      final previous = orders.where((o) => o.past).toList();
       final list = ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(24),

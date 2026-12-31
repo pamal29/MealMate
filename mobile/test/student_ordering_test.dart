@@ -27,6 +27,9 @@ class _FakeStudentApi {
   /// Status of the second order, which the shop has already accepted.
   String shopStatus = 'accepted';
 
+  /// When the shop's order is due.
+  DateTime pickup = DateTime.now().add(const Duration(minutes: 20));
+
   /// Menu items besides the Fish Bun.
   List<Map<String, dynamic>> moreItems = [];
   final requests = <http.Request>[];
@@ -96,10 +99,7 @@ class _FakeStudentApi {
             'id': _acceptedId,
             'status': shopStatus,
             'total': '480.50',
-            'pickup_time': DateTime.now()
-                .add(const Duration(minutes: 20))
-                .toUtc()
-                .toIso8601String(),
+            'pickup_time': pickup.toUtc().toIso8601String(),
             'created_at': DateTime.now().toUtc().toIso8601String(),
             'shop_id': _shopId,
             'shop_name': 'Campus Kitchen',
@@ -294,6 +294,28 @@ void main() {
     expect(api.sent('PATCH', '/api/orders/$_pendingId/cancel'), hasLength(1));
     expect(find.text('• Cancelled'), findsOneWidget);
     expect(find.text('Cancel order'), findsNothing);
+  });
+
+  testWidgets('an accepted order moves to Previous after its pickup day', (
+    tester,
+  ) async {
+    _tallScreen(tester);
+    StudentApi.client =
+        (_FakeStudentApi()
+              ..pickup = DateTime.now().subtract(const Duration(days: 1)))
+            .client;
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: StudentOrdersScreen(isPreview: false)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Active 1'), findsOneWidget);
+
+    await tester.tap(find.text('Previous'));
+    await tester.pumpAndSettle();
+    expect(find.text('#D0000002'), findsOneWidget);
+    expect(find.text('#D0000001'), findsNothing);
   });
 
   testWidgets('a waiting order updates when the shop accepts it', (

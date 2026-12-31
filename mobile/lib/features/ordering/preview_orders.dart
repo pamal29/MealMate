@@ -44,6 +44,18 @@ class PreviewOrder {
   OrderStatus status;
   bool get closed =>
       status == OrderStatus.rejected || status == OrderStatus.cancelled;
+
+  /// Belongs in the student's previous orders: closed, or accepted for a day
+  /// that has passed. Sample orders have old dates, so they stay active.
+  bool get past {
+    if (closed) return true;
+    if (!isLive || status != OrderStatus.confirmed) return false;
+    final now = DateTime.now();
+    return (pickupTime ?? createdAt).isBefore(
+      DateTime(now.year, now.month, now.day),
+    );
+  }
+
   num get subtotal => lines.fold<num>(0, (sum, line) => sum + line.total);
   num get total => serverTotal ?? subtotal + packaging;
   String get label => status.name[0].toUpperCase() + status.name.substring(1);
