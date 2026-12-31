@@ -42,6 +42,15 @@ First copy `.env.example` to `.env` and fill it in. Never commit `.env`.
 Without an optional setting the rest of the app still works. Check that the
 backend is running at `http://localhost:3000/health`.
 
+## Hosting the backend
+
+**Render:** choose New > Blueprint and this repository. `render.yaml` holds the
+settings, and Render asks for the secret values. On the free plan the server
+sleeps when unused, so the first request can be slow. Build the app with the
+address Render gives you.
+
+**Docker:** fill in `backend/.env`, then run `docker compose up --build`.
+
 ## App
 
 ```
