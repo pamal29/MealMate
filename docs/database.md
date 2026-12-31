@@ -10,6 +10,8 @@ erDiagram
     users ||--o{ notifications : receives
     users ||--o{ devices : "signs in on"
     users ||--o| password_reset_codes : requests
+    users ||--o{ favourites : keeps
+    shops ||--o{ favourites : "is kept in"
     shops ||--o{ menu_items : sells
     shops ||--o{ orders : receives
     orders ||--|{ order_items : contains
@@ -58,6 +60,7 @@ erDiagram
         text note
         integer estimated_minutes
         timestamptz pickup_time
+        smallint rating "1 to 5, after pickup"
     }
     order_items {
         uuid id PK
@@ -80,6 +83,10 @@ erDiagram
         uuid user_id FK
         timestamptz updated_at
     }
+    favourites {
+        uuid user_id PK, FK
+        uuid shop_id PK, FK
+    }
     password_reset_codes {
         uuid user_id PK, FK
         text code_hash
@@ -88,7 +95,7 @@ erDiagram
     }
 ```
 
-Every table except `order_items` and `devices` also has `created_at`.
+Every table except `order_items`, `devices` and `favourites` also has `created_at`.
 
 ## Design notes
 

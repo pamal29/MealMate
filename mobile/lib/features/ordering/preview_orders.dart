@@ -30,6 +30,7 @@ class PreviewOrder {
     this.serverId,
     this.pickupTime,
     this.serverTotal,
+    this.rating,
   });
   final String id, shop;
 
@@ -37,6 +38,9 @@ class PreviewOrder {
   final String? serverId;
   final DateTime? pickupTime;
   final num? serverTotal;
+
+  /// The student's own rating, from 1 to 5.
+  int? rating;
   bool get isLive => serverId != null;
   final List<OrderLine> lines;
   final DateTime createdAt;
@@ -44,6 +48,13 @@ class PreviewOrder {
   OrderStatus status;
   bool get closed =>
       status == OrderStatus.rejected || status == OrderStatus.cancelled;
+
+  /// Orders can be rated once they were due to be collected.
+  bool get canRate =>
+      isLive &&
+      status == OrderStatus.confirmed &&
+      pickupTime != null &&
+      !pickupTime!.isAfter(DateTime.now());
 
   /// Belongs in the student's previous orders: closed, or accepted for a day
   /// that has passed. Sample orders have old dates, so they stay active.

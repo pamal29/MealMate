@@ -123,7 +123,7 @@ router.post('/', requireAuth, requireRole('student'), async (req, res) => {
 router.get('/mine', requireAuth, requireRole('student'), async (req, res) => {
   try{
     const result = await db.query(
-      `SELECT o.id, o.status, o.total, o.pickup_time, o.note, o.created_at,
+      `SELECT o.id, o.status, o.total, o.pickup_time, o.note, o.created_at, o.rating,
               s.id AS shop_id, s.name AS shop_name,
               (SELECT json_agg(
                         json_build_object(
@@ -213,6 +213,41 @@ router.patch('/:id/cancel', requireAuth, requireRole('student'), async (req, res
   }
 });
 
+
+// Students can rate an accepted order once its pickup time has come
+router.patch('/:id/rating', requireAuth, requireRole('student'), async (req, res) => {
+  const { id } = req.params;
+  const { rating } = req.body ?? {};
+  if (!UUID_RE.test(id)) {
+    return res.status(400).json({ message: 'Invalid order ID' });
+  }
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: 'rating must be a whole number from 1 to 5' });
+  }
+
+  const result = await db.query(
+    `UPDATE orders
+     SET rating = $1
+     WHERE id = $2
+       AND student_id = $3
+       AND status = 'accepted'
+       AND pickup_time <= now()
+     RETURNING id, shop_id, rating`,
+    [rating, id, req.user.id]
+  );
+  const order = result.rows[0];
+  if (!order) {
+    return res.status(404).json({ message: 'Only your collected orders can be rated' });
+  }
+
+  await db.query(
+    `UPDATE shops
+     SET rating = (SELECT round(avg(rating), 1) FROM orders WHERE shop_id = $1)
+     WHERE id = $1`,
+    [order.shop_id]
+  );
+  res.json({ order: { id: order.id, rating: order.rating } });
+});
 
 //business owner side
 router.patch('/:id/status', requireAuth, requireRole('shop_owner'), async (req, res) => {

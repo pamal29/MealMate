@@ -44,6 +44,9 @@ password needs `current_password`.
 | `PUT /menu/:id` | Shop owner | Any of those fields, or `is_available` |
 | `PUT /menu/:id/photo` | Shop owner | Form with image `photo` (up to 5 MB) |
 | `DELETE /menu/:id` | Shop owner | Removes the item; past orders keep it |
+| `GET /favourites` | Student | `{ shop_ids }` of favourite shops |
+| `PUT /favourites/:shopId` | Student | Add a favourite |
+| `DELETE /favourites/:shopId` | Student | Remove a favourite |
 
 Item categories are `Rice & Curry`, `Short Eats`, `Beverages` and `Other`.
 Images can be JPG, PNG or WebP.

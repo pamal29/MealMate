@@ -7,6 +7,7 @@ import '../auth/profile_screen.dart';
 import '../auth/student_profile_view.dart';
 import '../ordering/student_api.dart';
 import '../ordering/student_orders_screen.dart';
+import 'favourites.dart';
 import 'home_style.dart';
 import '../ordering/shop_menu_screen.dart';
 import '../ordering/tray.dart';
@@ -22,7 +23,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _categories = ['All', 'Rice & Curry', 'Short Eats', 'Beverages'];
+  static const _favourites = 'Favourites';
+  static const _categories = [
+    'All',
+    'Rice & Curry',
+    'Short Eats',
+    'Beverages',
+    _favourites,
+  ];
   final _search = TextEditingController();
   final Map<String, Tray> _trays = {};
   String _selected = 'All';
@@ -35,7 +43,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     if (!widget.isPreview) _loadShops();
+    Favourites.instance
+      ..load(live: !widget.isPreview)
+      ..addListener(_favouritesChanged);
   }
+
+  void _favouritesChanged() => setState(() {});
 
   Future<void> _loadShops() async {
     setState(() {
@@ -54,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    Favourites.instance.removeListener(_favouritesChanged);
     _search.dispose();
     for (final tray in _trays.values) {
       tray.dispose();
@@ -92,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final tray = _trays.putIfAbsent(
       shop.id,
       () => Tray(shop, live: !widget.isPreview),
-    );
+    )..shop = shop;
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -159,7 +173,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final shops = (widget.isPreview ? mockShops : _liveShops)
         .where(
           (shop) =>
-              (_selected == 'All' || shop.category == _selected) &&
+              (_selected == 'All' ||
+                  shop.category == _selected ||
+                  _selected == _favourites &&
+                      Favourites.instance.contains(shop.id)) &&
               '${shop.name} ${shop.category}'.toLowerCase().contains(query),
         )
         .toList();

@@ -41,6 +41,7 @@ create table shops (
   name       text not null,
   category   text not null,
   location   text not null,
+  -- The average of its orders' ratings; 0 until there is one.
   rating     numeric(2, 1) not null default 0 check (rating between 0 and 5),
   is_open    boolean not null default true,
   -- Students only see approved shops; an admin decides.
@@ -77,6 +78,8 @@ create table orders (
   note              text check (char_length(note) <= 200),
   estimated_minutes integer check (estimated_minutes between 5 and 180),
   pickup_time       timestamptz,
+  -- The student's rating, given after pickup.
+  rating            smallint check (rating between 1 and 5),
   created_at        timestamptz not null default now()
 );
 create index orders_student_id_idx on orders (student_id, created_at desc);
@@ -112,6 +115,12 @@ create table devices (
 );
 create index devices_user_id_idx on devices (user_id);
 
+create table favourites (
+  user_id uuid not null references users (id) on delete cascade,
+  shop_id uuid not null references shops (id) on delete cascade,
+  primary key (user_id, shop_id)
+);
+
 -- Supabase also serves tables over its own public API. Row level security with
 -- no policies blocks that; the backend connects as the owner and is unaffected.
 alter table users enable row level security;
@@ -122,5 +131,6 @@ alter table orders enable row level security;
 alter table order_items enable row level security;
 alter table notifications enable row level security;
 alter table devices enable row level security;
+alter table favourites enable row level security;
 
 commit;

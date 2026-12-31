@@ -301,6 +301,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       : widget.order;
   ValueChanged<int>? get onNavigate => widget.onNavigate;
   bool _cancelling = false;
+  bool _rating = false;
   Timer? _poll;
 
   /// Keeps a live order up to date while this page is open and the shop has
@@ -332,6 +333,46 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       Navigator.pop(context);
     }
   }
+
+  Future<void> _rate(int stars) async {
+    setState(() => _rating = true);
+    String message;
+    try {
+      await LiveOrders.instance.rate(order, stars);
+      message = 'Thanks for your rating.';
+    } on StudentApiException catch (e) {
+      message = e.message;
+    }
+    if (!mounted) return;
+    setState(() => _rating = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _ratingPanel() => orderPanel(
+    Column(
+      children: [
+        Text(
+          order.rating == null ? 'How was your order?' : 'Your rating',
+          style: const TextStyle(fontSize: 13),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 1; i <= 5; i++)
+              IconButton(
+                tooltip: i == 1 ? '1 star' : '$i stars',
+                onPressed: _rating ? null : () => _rate(i),
+                icon: Icon(
+                  i <= (order.rating ?? 0) ? Icons.star : Icons.star_border,
+                  color: HomeStyle.orange,
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   Future<void> _cancel() async {
     final confirm = await showDialog<bool>(
@@ -553,6 +594,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 ],
               ),
             ),
+          if (order.canRate) _ratingPanel(),
           OrderSummary(order: order),
           orderPanel(
             Row(

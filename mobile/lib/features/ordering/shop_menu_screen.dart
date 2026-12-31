@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../home/favourites.dart';
 import '../home/home_style.dart';
 import '../home/widgets/category_chips.dart';
 import '../home/widgets/photo.dart';
@@ -19,7 +20,6 @@ class ShopMenuScreen extends StatefulWidget {
 
 class _ShopMenuScreenState extends State<ShopMenuScreen> {
   String _category = 'All';
-  bool _favourite = false;
   bool _loading = false;
   String? _error;
 
@@ -29,6 +29,18 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
   void initState() {
     super.initState();
     if (_live) _load();
+  }
+
+  bool get _favourite => Favourites.instance.contains(widget.tray.shop.id);
+
+  Future<void> _toggleFavourite() async {
+    try {
+      await Favourites.instance.toggle(widget.tray.shop.id, live: _live);
+    } on StudentApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _load() async {
@@ -62,14 +74,14 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
   Widget build(BuildContext context) => Theme(
     data: HomeStyle.theme,
     child: ListenableBuilder(
-      listenable: widget.tray,
+      listenable: Listenable.merge([widget.tray, Favourites.instance]),
       builder: (context, _) => Scaffold(
         appBar: OrderingHeader(
           action: IconButton(
             tooltip: _favourite
                 ? 'Remove from favourites'
                 : 'Add to favourites',
-            onPressed: () => setState(() => _favourite = !_favourite),
+            onPressed: _toggleFavourite,
             icon: Icon(
               _favourite ? Icons.favorite : Icons.favorite_border,
               size: 22,
@@ -162,6 +174,14 @@ class _ShopMenuScreenState extends State<ShopMenuScreen> {
                       color: HomeStyle.muted,
                     ),
                   ),
+                  if (_live && widget.tray.shop.ratingCount > 0) ...[
+                    const SizedBox(height: 16),
+                    _badge(
+                      Icons.star,
+                      '${widget.tray.shop.rating} (${widget.tray.shop.ratingCount})',
+                      HomeStyle.orange,
+                    ),
+                  ],
                   if (!_live) ...[
                     const SizedBox(height: 16),
                     Row(

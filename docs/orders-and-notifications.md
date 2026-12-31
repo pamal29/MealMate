@@ -24,6 +24,9 @@ The app shows an accepted order to the student as "Confirmed".
 The student can cancel while the order is still pending. In the app, accepted
 orders move to Previous after the pickup day.
 
+From the pickup time on, the student can rate the order from 1 to 5 stars, and
+change that later. The shop's rating is the average of its order ratings.
+
 ## Notifications
 
 | Event | Who is told | Type | In the app | Phone alert |
@@ -47,6 +50,7 @@ off until `FIREBASE_SERVICE_ACCOUNT` is set on the backend and
 | `POST /api/orders` | Student | Place an order |
 | `GET /api/orders/mine` | Student | Own orders |
 | `PATCH /api/orders/:id/cancel` | Student | Cancel a pending order |
+| `PATCH /api/orders/:id/rating` | Student | Send `rating`, 1 to 5, after the pickup time |
 | `GET /api/orders/shop` | Shop owner | The shop's orders, optionally `?status=` |
 | `PATCH /api/orders/:id/status` | Shop owner | Send `accepted` (with `estimated_minutes`) or `cancelled` |
 | `GET /api/notifications` | Signed in | Own notifications |

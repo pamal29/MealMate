@@ -55,7 +55,7 @@ const sampleMenu = [
 ];
 
 class Tray extends ChangeNotifier {
-  final Shop shop;
+  Shop shop;
 
   /// True for a real shop: the menu comes from the API and the order is
   /// sent to the backend.

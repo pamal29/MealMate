@@ -71,6 +71,12 @@ class LiveOrders extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> rate(PreviewOrder order, int rating) async {
+    await StudentApi.rateOrder(order.serverId!, rating);
+    order.rating = rating;
+    notifyListeners();
+  }
+
   static PreviewOrder _fromJson(Map<String, dynamic> json) {
     final id = '${json['id']}';
     return PreviewOrder(
@@ -99,6 +105,7 @@ class LiveOrders extends ChangeNotifier {
       pickupTime: DateTime.tryParse('${json['pickup_time']}')?.toLocal(),
       serverTotal: parsePrice(json['total']),
       packaging: 0,
+      rating: (json['rating'] as num?)?.toInt(),
     );
   }
 }
