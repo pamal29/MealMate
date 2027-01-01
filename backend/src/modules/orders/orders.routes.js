@@ -123,7 +123,7 @@ router.post('/', requireAuth, requireRole('student'), async (req, res) => {
 router.get('/mine', requireAuth, requireRole('student'), async (req, res) => {
   try{
     const result = await db.query(
-      `SELECT o.id, o.status, o.total, o.pickup_time, o.note, o.created_at,
+      `SELECT o.id, o.status, o.total, o.pickup_time, o.note, o.created_at, o.rating,
               s.id AS shop_id, s.name AS shop_name,
               (SELECT json_agg(
                         json_build_object(
@@ -152,7 +152,7 @@ router.get('/mine', requireAuth, requireRole('student'), async (req, res) => {
 router.get('/shop', requireAuth, requireRole('shop_owner'), async (req, res) => {
   try {
     const { status } = req.query;
-    const allowed = ['pending', 'accepted', 'preparing', 'ready', 'collected', 'cancelled'];
+    const allowed = ['pending', 'accepted', 'cancelled'];
     if (status !== undefined && !allowed.includes(status)) {
       return res.status(400).json({ message: 'Invalid status filter' });
     }
@@ -214,14 +214,40 @@ router.patch('/:id/cancel', requireAuth, requireRole('student'), async (req, res
 });
 
 
-// The status an order must have before the shop can move it to each new one.
-const PREVIOUS_STATUS = {
-  accepted: 'pending',
-  cancelled: 'pending',
-  preparing: 'accepted',
-  ready: 'preparing',
-  collected: 'ready',
-};
+// Students can rate an accepted order once its pickup time has come
+router.patch('/:id/rating', requireAuth, requireRole('student'), async (req, res) => {
+  const { id } = req.params;
+  const { rating } = req.body ?? {};
+  if (!UUID_RE.test(id)) {
+    return res.status(400).json({ message: 'Invalid order ID' });
+  }
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: 'rating must be a whole number from 1 to 5' });
+  }
+
+  const result = await db.query(
+    `UPDATE orders
+     SET rating = $1
+     WHERE id = $2
+       AND student_id = $3
+       AND status = 'accepted'
+       AND pickup_time <= now()
+     RETURNING id, shop_id, rating`,
+    [rating, id, req.user.id]
+  );
+  const order = result.rows[0];
+  if (!order) {
+    return res.status(404).json({ message: 'Only your collected orders can be rated' });
+  }
+
+  await db.query(
+    `UPDATE shops
+     SET rating = (SELECT round(avg(rating), 1) FROM orders WHERE shop_id = $1)
+     WHERE id = $1`,
+    [order.shop_id]
+  );
+  res.json({ order: { id: order.id, rating: order.rating } });
+});
 
 //business owner side
 router.patch('/:id/status', requireAuth, requireRole('shop_owner'), async (req, res) => {
@@ -232,7 +258,7 @@ router.patch('/:id/status', requireAuth, requireRole('shop_owner'), async (req, 
     return res.status(400).json({ message: 'Invalid order ID' });
   }
 
-  if (typeof status !== 'string' || !Object.hasOwn(PREVIOUS_STATUS, status)) {
+  if (status !== 'accepted' && status !== 'cancelled') {
     return res.status(400).json({ message: 'Invalid status' });
   }
 
@@ -259,14 +285,12 @@ router.patch('/:id/status', requireAuth, requireRole('shop_owner'), async (req, 
 
     const result = await client.query(
       `UPDATE orders
-       SET status = $1,
-           pickup_time = COALESCE($2, pickup_time),
-           estimated_minutes = COALESCE($3, estimated_minutes)
+       SET status = $1, pickup_time = $2, estimated_minutes = $3
        WHERE id = $4
-         AND status::text = $5
-         AND shop_id IN (SELECT id FROM shops WHERE owner_id = $6)
+         AND status = 'pending'
+         AND shop_id IN (SELECT id FROM shops WHERE owner_id = $5)
        RETURNING id, student_id, status, total, pickup_time, estimated_minutes, note, created_at`,
-      [status, pickupIso, minutes, id, PREVIOUS_STATUS[status], req.user.id]
+      [status, pickupIso, minutes, id, req.user.id]
     );
 
     if (result.rows.length === 0) {
@@ -278,7 +302,7 @@ router.patch('/:id/status', requireAuth, requireRole('shop_owner'), async (req, 
     const notification = await notifyOrderStatus(client, order);
 
     await client.query('COMMIT');
-    if (notification) pushToUser(order.student_id, notification);
+    pushToUser(order.student_id, notification);
 
     const { student_id, ...orderForResponse } = order;
     res.json({ order: orderForResponse });

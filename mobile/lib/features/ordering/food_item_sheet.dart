@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../home/home_style.dart';
+import '../home/widgets/photo.dart';
 import 'tray.dart';
 
 Future<void> showFoodItem(
@@ -50,12 +51,7 @@ Future<void> showFoodItem(
                             color: HomeStyle.muted,
                           ),
                         )
-                      : Image.asset(
-                          item.image!,
-                          height: 190,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
+                      : Photo(item.image!, height: 190, width: double.infinity),
                 ),
                 const SizedBox(height: 18),
                 Text(

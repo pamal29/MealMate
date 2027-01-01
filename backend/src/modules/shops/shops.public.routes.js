@@ -3,9 +3,13 @@ const db = require('../../config/db');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// How many orders the shop's rating is based on
+const RATING_COUNT = `(select count(o.rating)::int from orders o
+      where o.shop_id = shops.id) as rating_count`;
+
 router.get('/', async (req, res) => {
   const result = await db.query(
-    `select id, name, category, location, rating, is_open
+    `select id, name, category, location, rating, is_open, photo_url, ${RATING_COUNT}
     from shops
     where approval_status = 'approved'
     order by is_open desc, name asc`
@@ -24,7 +28,7 @@ router.get('/:id', async (req, res, next) => {
   }
 
   const shop = await db.query(
-    `select id, name, category, location, rating, is_open
+    `select id, name, category, location, rating, is_open, photo_url, ${RATING_COUNT}
     from shops
     where id = $1 and approval_status = 'approved'`,
     [id]
@@ -35,7 +39,7 @@ router.get('/:id', async (req, res, next) => {
   }
 
   const items = await db.query(
-    `select id, name, description, price, category
+    `select id, name, description, price, category, photo_url
     from menu_items
     where shop_id = $1 and is_available = true
     order by name asc`,

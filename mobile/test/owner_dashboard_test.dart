@@ -35,7 +35,7 @@ void main() {
     expect(find.text('3 new'), findsOneWidget);
     await tester.tap(find.text('Reject').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('History'));
+    await tester.tap(find.text('Cancelled'));
     await tester.pumpAndSettle();
     expect(find.text('Nuwan Perera'), findsOneWidget);
     expect(find.text('Rejected · Preview'), findsOneWidget);
@@ -44,7 +44,7 @@ void main() {
     expect(find.text('+ New Item'), findsOneWidget);
     await tester.tap(find.text('Orders').last);
     await tester.pumpAndSettle();
-    expect(find.text('Order History'), findsOneWidget);
+    expect(find.text('Cancelled Orders'), findsOneWidget);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Account / Back to login'));

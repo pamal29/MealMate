@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const db = require('../../config/db');
 const { requireAuth, requireRole } = require('../../middleware/auth');
+const { photosConfigured, readPhoto, storePhoto, removePhoto } = require('../../config/photos');
 
 router.use(requireAuth, requireRole('shop_owner'));
 
@@ -68,6 +69,31 @@ router.put('/mine', async (req, res) => {
   if (result.rows.length === 0) {
     return res.status(404).json({ message: 'You have not created a shop yet' });
   }
+  res.json(result.rows[0]);
+});
+
+// Adds or replaces the shop's photo
+router.put('/mine/photo', readPhoto('photo', 5), async (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'A photo is required' });
+  if (!photosConfigured()) {
+    return res.status(503).json({ message: 'Photo uploads are not set up yet' });
+  }
+
+  const found = await db.query(
+    'select id, photo_url from shops where owner_id = $1',
+    [req.user.id]
+  );
+  const shop = found.rows[0];
+  if (!shop) {
+    return res.status(404).json({ message: 'You have not created a shop yet' });
+  }
+
+  const url = await storePhoto(`shops/${shop.id}`, req.file);
+  const result = await db.query(
+    'update shops set photo_url = $1 where id = $2 returning *',
+    [url, shop.id]
+  );
+  removePhoto(shop.photo_url);
   res.json(result.rows[0]);
 });
 

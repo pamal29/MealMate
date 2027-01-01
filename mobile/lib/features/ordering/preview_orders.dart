@@ -2,15 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'tray.dart';
 
-enum OrderStatus {
-  pending,
-  confirmed,
-  preparing,
-  ready,
-  collected,
-  rejected,
-  cancelled,
-}
+enum OrderStatus { pending, confirmed, rejected, cancelled }
 
 class OrderLine {
   const OrderLine(
@@ -38,6 +30,7 @@ class PreviewOrder {
     this.serverId,
     this.pickupTime,
     this.serverTotal,
+    this.rating,
   });
   final String id, shop;
 
@@ -45,15 +38,35 @@ class PreviewOrder {
   final String? serverId;
   final DateTime? pickupTime;
   final num? serverTotal;
+
+  /// The student's own rating, from 1 to 5.
+  int? rating;
   bool get isLive => serverId != null;
   final List<OrderLine> lines;
   final DateTime createdAt;
   final int packaging;
   OrderStatus status;
   bool get closed =>
-      status == OrderStatus.collected ||
-      status == OrderStatus.rejected ||
-      status == OrderStatus.cancelled;
+      status == OrderStatus.rejected || status == OrderStatus.cancelled;
+
+  /// Orders can be rated once they were due to be collected.
+  bool get canRate =>
+      isLive &&
+      status == OrderStatus.confirmed &&
+      pickupTime != null &&
+      !pickupTime!.isAfter(DateTime.now());
+
+  /// Belongs in the student's previous orders: closed, or accepted for a day
+  /// that has passed. Sample orders have old dates, so they stay active.
+  bool get past {
+    if (closed) return true;
+    if (!isLive || status != OrderStatus.confirmed) return false;
+    final now = DateTime.now();
+    return (pickupTime ?? createdAt).isBefore(
+      DateTime(now.year, now.month, now.day),
+    );
+  }
+
   num get subtotal => lines.fold<num>(0, (sum, line) => sum + line.total);
   num get total => serverTotal ?? subtotal + packaging;
   String get label => status.name[0].toUpperCase() + status.name.substring(1);
@@ -93,7 +106,7 @@ class PreviewOrders extends ChangeNotifier {
         id: 'MM-1049',
         shop: 'Shan Food Cabin',
         lines: meal,
-        status: OrderStatus.preparing,
+        status: OrderStatus.pending,
         createdAt: DateTime(2026, 10, 8, 12, 40),
       ),
       PreviewOrder(
@@ -107,7 +120,7 @@ class PreviewOrders extends ChangeNotifier {
         id: 'MM-1046',
         shop: 'Eat Art',
         lines: const [OrderLine('Rice & Curry + Iced Tea', 1, 580)],
-        status: OrderStatus.ready,
+        status: OrderStatus.confirmed,
         createdAt: DateTime(2026, 10, 8, 12, 15),
       ),
       PreviewOrder(
@@ -155,9 +168,10 @@ class PreviewOrders extends ChangeNotifier {
     return order;
   }
 
-  void advance(PreviewOrder order) {
-    if (order.status.index >= OrderStatus.ready.index) return;
-    order.status = OrderStatus.values[order.status.index + 1];
+  /// Stands in for the shop accepting the order.
+  void accept(PreviewOrder order) {
+    if (order.status != OrderStatus.pending) return;
+    order.status = OrderStatus.confirmed;
     notifyListeners();
   }
 

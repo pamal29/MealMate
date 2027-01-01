@@ -1,11 +1,12 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../home/home_style.dart';
 import '../home/widgets/category_chips.dart';
+import '../home/widgets/photo.dart';
+import 'photo_picker.dart';
 
 class MenuDish {
   MenuDish(
@@ -21,6 +22,8 @@ class MenuDish {
   String name, description, category;
   num price;
   String? image;
+
+  /// A newly chosen photo; [image] is the one already saved.
   Uint8List? photo;
   bool available;
 
@@ -48,7 +51,7 @@ class FoodEditorScreen extends StatefulWidget {
   final Future<XFile?> Function()? pickImage;
 
   /// Sample data unless the owner dashboard passes false for a signed-in
-  /// owner. Live items have no photo, which the backend does not store yet.
+  /// owner.
   final bool isPreview;
   final String? shopName;
 
@@ -95,36 +98,12 @@ class _FoodEditorScreenState extends State<FoodEditorScreen> {
       _imageError = null;
     });
     try {
-      final file =
-          await (widget.pickImage?.call() ??
-              ImagePicker().pickImage(source: ImageSource.gallery));
-      if (file == null) return;
-      if (await file.length() > 5 * 1024 * 1024) {
-        throw const FormatException('Choose an image smaller than 5 MB.');
-      }
-      final bytes = await file.readAsBytes();
-      final jpg = bytes.length > 2 && bytes[0] == 255 && bytes[1] == 216;
-      final png =
-          bytes.length > 8 &&
-          bytes[0] == 137 &&
-          bytes[1] == 80 &&
-          bytes[2] == 78 &&
-          bytes[3] == 71;
-      if (!jpg && !png) {
-        throw const FormatException('Choose a JPG or PNG image.');
-      }
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1200);
-      final frame = await codec.getNextFrame();
-      frame.image.dispose();
-      codec.dispose();
+      final bytes = await pickPhoto(widget.pickImage);
+      if (bytes == null) return;
       if (mounted) setState(() => _photo = bytes);
     } catch (e) {
       if (mounted) {
-        setState(
-          () => _imageError = e is FormatException
-              ? e.message
-              : 'Could not open this image. Please choose another.',
-        );
+        setState(() => _imageError = photoError(e));
       }
     } finally {
       if (mounted) setState(() => _picking = false);
@@ -227,60 +206,50 @@ class _FoodEditorScreenState extends State<FoodEditorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.isPreview) ...[
-                    const Text(
-                      'Food image',
-                      style: TextStyle(fontSize: 11, color: HomeStyle.muted),
-                    ),
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: _photo != null
-                          ? Image.memory(
-                              _photo!,
-                              height: 150,
-                              fit: BoxFit.cover,
-                            )
-                          : widget.dish?.image != null
-                          ? Image.asset(
-                              widget.dish!.image!,
-                              height: 150,
-                              fit: BoxFit.cover,
-                            )
-                          : const SizedBox(
-                              height: 150,
-                              child: Icon(
-                                Icons.add_photo_alternate_outlined,
-                                color: HomeStyle.muted,
-                                size: 48,
-                              ),
+                  const Text(
+                    'Food image',
+                    style: TextStyle(fontSize: 11, color: HomeStyle.muted),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: _photo != null
+                        ? Image.memory(_photo!, height: 150, fit: BoxFit.cover)
+                        : widget.dish?.image != null
+                        ? Photo(widget.dish!.image!, height: 150)
+                        : const SizedBox(
+                            height: 150,
+                            child: Icon(
+                              Icons.add_photo_alternate_outlined,
+                              color: HomeStyle.muted,
+                              size: 48,
                             ),
+                          ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _picking ? null : _pick,
+                    icon: const Icon(Icons.upload_outlined, size: 16),
+                    label: Text(
+                      _picking
+                          ? 'Opening photo...'
+                          : _photo != null || widget.dish?.image != null
+                          ? 'Change image'
+                          : 'Upload image',
                     ),
-                    OutlinedButton.icon(
-                      onPressed: _picking ? null : _pick,
-                      icon: const Icon(Icons.upload_outlined, size: 16),
-                      label: Text(
-                        _picking
-                            ? 'Opening photo...'
-                            : _photo != null || widget.dish?.image != null
-                            ? 'Change image'
-                            : 'Upload image',
+                  ),
+                  const Text(
+                    'JPG or PNG, up to 5 MB. Use a clear food photo.',
+                    style: TextStyle(color: HomeStyle.muted, fontSize: 10),
+                  ),
+                  if (_imageError != null)
+                    Text(
+                      _imageError!,
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 12,
                       ),
                     ),
-                    const Text(
-                      'JPG or PNG, up to 5 MB. Use a clear food photo.',
-                      style: TextStyle(color: HomeStyle.muted, fontSize: 10),
-                    ),
-                    if (_imageError != null)
-                      Text(
-                        _imageError!,
-                        style: const TextStyle(
-                          color: Colors.redAccent,
-                          fontSize: 12,
-                        ),
-                      ),
-                    const SizedBox(height: 20),
-                  ],
+                  const SizedBox(height: 20),
                   TextFormField(
                     controller: _name,
                     decoration: const InputDecoration(labelText: 'Item name *'),

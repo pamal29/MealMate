@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
-import 'features/auth/login_screen.dart';
+import 'features/auth/auth_service.dart';
+import 'features/auth/secure_session.dart';
+import 'features/auth/start_screen.dart';
 import 'features/notifications/push_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  AuthService.store = SecureSession();
+  await AuthService.restore();
   runApp(const MealMateApp());
   PushService.start();
 }
@@ -19,7 +24,7 @@ class MealMateApp extends StatelessWidget {
       scaffoldMessengerKey: PushService.messenger,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const LoginScreen(),
+      home: startScreen(),
     );
   }
 }

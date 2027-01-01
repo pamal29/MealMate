@@ -81,7 +81,7 @@ void main() {
       expect(find.text('Order ${status.name}'), findsOneWidget);
       expect(find.text('No payment is due for this order.'), findsOneWidget);
       expect(find.text('Preview next status'), findsNothing);
-      PreviewOrders.instance.advance(order);
+      PreviewOrders.instance.accept(order);
       expect(order.status, status);
     }
   });

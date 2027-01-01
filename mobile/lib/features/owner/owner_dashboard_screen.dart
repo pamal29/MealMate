@@ -11,14 +11,7 @@ import 'owner_orders_service.dart';
 import 'owner_shop_service.dart';
 import 'shop_profile_screen.dart';
 
-enum _View { pending, active, history }
-
-/// The next step for an order in each stage, and the button that takes it.
-const _nextSteps = {
-  'accepted': (stage: 'preparing', button: 'Start preparing'),
-  'preparing': (stage: 'ready', button: 'Mark as ready'),
-  'ready': (stage: 'collected', button: 'Mark as collected'),
-};
+enum _View { pending, accepted, cancelled }
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key, this.isPreview = false, this.client});
@@ -153,9 +146,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
     'pending' => '',
     'accepted' when order.pickupTime != null =>
       'Accepted · Pickup ${TimeOfDay.fromDateTime(order.pickupTime!).format(context)}',
-    'preparing' when order.pickupTime != null =>
-      'Preparing · Pickup ${TimeOfDay.fromDateTime(order.pickupTime!).format(context)}',
-    'ready' => 'Ready for pickup',
     final other => other[0].toUpperCase() + other.substring(1),
   };
 
@@ -268,33 +258,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
       order,
       () => OwnerOrdersService.reject(order.serverId!, client: widget.client),
       'Order #${order.id} rejected. The student has been notified.',
-    );
-  }
-
-  Future<void> _advance(_Order order) async {
-    final next = _nextSteps[order.stage]!.stage;
-    if (widget.isPreview) {
-      _respond(order, next, switch (next) {
-        'preparing' => 'Preparing',
-        'ready' => 'Ready for pickup',
-        _ => 'Collected',
-      });
-      return;
-    }
-    await _act(
-      order,
-      () => OwnerOrdersService.advance(
-        order.serverId!,
-        next,
-        client: widget.client,
-      ),
-      switch (next) {
-        'preparing' =>
-          'Order #${order.id} is being prepared. The student has been notified.',
-        'ready' =>
-          'Order #${order.id} is ready. The student has been notified.',
-        _ => 'Order #${order.id} collected.',
-      },
     );
   }
 
@@ -534,8 +497,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     children: [
                       Text(switch (_view) {
                         _View.pending => 'Pending Orders',
-                        _View.active => 'Orders in Progress',
-                        _View.history => 'Order History',
+                        _View.accepted => 'Accepted Orders',
+                        _View.cancelled => 'Cancelled Orders',
                       }, style: const TextStyle(fontSize: 14)),
                       const SizedBox(width: 6),
                       Container(
@@ -558,8 +521,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                     children: [
                       for (final (view, label) in [
                         (_View.pending, 'Pending'),
-                        (_View.active, 'In progress ${_count(_View.active)}'),
-                        (_View.history, 'History'),
+                        (_View.accepted, 'Accepted ${_count(_View.accepted)}'),
+                        (_View.cancelled, 'Cancelled'),
                       ])
                         ChoiceChip(
                           label: Text(
@@ -580,8 +543,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
                           switch (_view) {
                             _View.pending =>
                               'All caught up! No pending orders.',
-                            _View.active => 'No orders in progress.',
-                            _View.history => 'No orders in history yet.',
+                            _View.accepted => 'No accepted orders yet.',
+                            _View.cancelled => 'No cancelled orders.',
                           },
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: HomeStyle.muted),
@@ -785,18 +748,6 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             widget.isPreview ? '${order.status} · Preview' : order.status!,
             style: const TextStyle(color: HomeStyle.orange, fontSize: 12),
           ),
-          if (_nextSteps[order.stage] case final next?) ...[
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _busy.contains(order.serverId)
-                    ? null
-                    : () => _advance(order),
-                child: Text(next.button, style: const TextStyle(fontSize: 12)),
-              ),
-            ),
-          ],
         ],
       ],
     ),
@@ -854,7 +805,7 @@ class _Order {
 
   _View get view => switch (stage) {
     'pending' => _View.pending,
-    'accepted' || 'preparing' || 'ready' => _View.active,
-    _ => _View.history,
+    'accepted' => _View.accepted,
+    _ => _View.cancelled,
   };
 }

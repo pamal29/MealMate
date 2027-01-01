@@ -75,15 +75,13 @@ test('push notifications', async (t) => {
     });
 
     await t.test('students are alerted on every phone, once the change is saved', async () => {
-      assert.equal(await move('ready'), 200);
+      assert.equal(await move('accepted'), 200);
       assert.deepEqual(pushes.map(p => p.fid), ['phone-a', 'phone-b']);
       assert.equal(pushes[0].url, 'https://fcm.googleapis.com/v1/projects/mealmate/messages:send');
       assert.equal(pushes[0].auth, 'Bearer google-access');
-      assert.equal(pushes[0].notification.title, 'Order ready');
-      assert.deepEqual(pushes[0].data, { type: 'order_ready', order_id: ID });
+      assert.equal(pushes[0].notification.title, 'Order accepted');
+      assert.deepEqual(pushes[0].data, { type: 'order_accepted', order_id: ID });
       assert.equal(pushes[0].committed, 1);
-      assert.equal(await move('collected'), 200);
-      assert.equal(pushes.length, 0);
     });
 
     await t.test('owners are alerted about new orders', async () => {
@@ -99,14 +97,14 @@ test('push notifications', async (t) => {
       reply = (p) => (p.fid === 'phone-a'
         ? new Response('{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}', { status: 404 })
         : new Response('down', { status: 503 }));
-      assert.equal(await move('ready'), 200);
+      assert.equal(await move('accepted'), 200);
       assert.deepEqual([...devices.keys()], ['phone-b', 'shop-phone']);
       assert.equal(log.mock.callCount(), 1);
     });
 
     await t.test('does nothing until Firebase is set up', async () => {
       delete process.env.FIREBASE_SERVICE_ACCOUNT;
-      assert.equal(await move('ready'), 200);
+      assert.equal(await move('accepted'), 200);
       assert.equal(pushes.length, 0);
     });
   } finally { await new Promise(resolve => server.close(resolve)); }

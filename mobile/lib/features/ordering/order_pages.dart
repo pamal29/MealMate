@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../home/home_style.dart';
+import '../home/widgets/photo.dart';
 import 'live_orders.dart';
 import 'preview_orders.dart';
 import 'student_api.dart';
@@ -11,8 +12,8 @@ import 'tray.dart' show money;
 Color orderColor(OrderStatus status) => switch (status) {
   OrderStatus.rejected => Colors.redAccent,
   OrderStatus.cancelled => HomeStyle.muted,
-  OrderStatus.ready || OrderStatus.collected => HomeStyle.green,
-  _ => HomeStyle.orange,
+  OrderStatus.confirmed => HomeStyle.green,
+  OrderStatus.pending => HomeStyle.orange,
 };
 
 class OrderPageShell extends StatelessWidget {
@@ -133,12 +134,7 @@ class OrderSummary extends StatelessWidget {
                 if (images && line.image != null) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.asset(
-                      line.image!,
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                    ),
+                    child: Photo(line.image!, width: 48, height: 48),
                   ),
                   const SizedBox(width: 10),
                 ],
@@ -305,9 +301,11 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       : widget.order;
   ValueChanged<int>? get onNavigate => widget.onNavigate;
   bool _cancelling = false;
+  bool _rating = false;
   Timer? _poll;
 
-  /// Keeps a live order's status up to date while this page is open.
+  /// Keeps a live order up to date while this page is open and the shop has
+  /// not answered yet.
   @override
   void initState() {
     super.initState();
@@ -323,7 +321,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
   }
 
   void _refresh() {
-    if (mounted && !order.closed && !_cancelling) LiveOrders.instance.load();
+    if (mounted && order.status == OrderStatus.pending && !_cancelling) {
+      LiveOrders.instance.load();
+    }
   }
 
   void _go(BuildContext context, int index) {
@@ -333,6 +333,46 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
       Navigator.pop(context);
     }
   }
+
+  Future<void> _rate(int stars) async {
+    setState(() => _rating = true);
+    String message;
+    try {
+      await LiveOrders.instance.rate(order, stars);
+      message = 'Thanks for your rating.';
+    } on StudentApiException catch (e) {
+      message = e.message;
+    }
+    if (!mounted) return;
+    setState(() => _rating = false);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _ratingPanel() => orderPanel(
+    Column(
+      children: [
+        Text(
+          order.rating == null ? 'How was your order?' : 'Your rating',
+          style: const TextStyle(fontSize: 13),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 1; i <= 5; i++)
+              IconButton(
+                tooltip: i == 1 ? '1 star' : '$i stars',
+                onPressed: _rating ? null : () => _rate(i),
+                icon: Icon(
+                  i <= (order.rating ?? 0) ? Icons.star : Icons.star_border,
+                  color: HomeStyle.orange,
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 
   Future<void> _cancel() async {
     final confirm = await showDialog<bool>(
@@ -426,15 +466,13 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
               'Preview · Sample order only',
               style: TextStyle(color: HomeStyle.muted, fontSize: 10),
             )
-          else if (order.pickupTime != null &&
-              !order.closed &&
-              order.status != OrderStatus.ready)
+          else if (order.pickupTime != null && !order.closed)
             Text(
               'Ready around ${TimeOfDay.fromDateTime(order.pickupTime!).format(context)}',
               style: const TextStyle(color: HomeStyle.orange, fontSize: 12),
             ),
           const SizedBox(height: 20),
-          if (order.closed && order.status != OrderStatus.collected)
+          if (order.closed)
             orderPanel(
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -495,7 +533,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     style: TextStyle(color: HomeStyle.muted, fontSize: 11),
                   ),
                   const SizedBox(height: 18),
-                  for (var i = 0; i < 4; i++)
+                  for (var i = 0; i < 2; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 20),
                       child: Row(
@@ -520,12 +558,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  [
-                                    'Pending',
-                                    'Confirmed',
-                                    'Preparing',
-                                    'Ready',
-                                  ][i],
+                                  ['Pending', 'Confirmed'][i],
                                   style: TextStyle(
                                     color: i == order.status.index
                                         ? HomeStyle.orange
@@ -538,8 +571,6 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                                   [
                                     'Order sent to the shop',
                                     'The shop accepted your order',
-                                    'Your food is being prepared',
-                                    'Collect from the shop when ready',
                                   ][i],
                                   style: const TextStyle(
                                     color: HomeStyle.muted,
@@ -563,6 +594,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                 ],
               ),
             ),
+          if (order.canRate) _ratingPanel(),
           OrderSummary(order: order),
           orderPanel(
             Row(
@@ -583,9 +615,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        order.status == OrderStatus.collected
-                            ? 'You have collected this order.'
-                            : order.closed
+                        order.closed
                             ? 'No payment is due for this order.'
                             : 'Pay at the shop when collecting your food.',
                         style: const TextStyle(
@@ -608,11 +638,9 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen> {
                     : 'Browse Menu',
               ),
             ),
-          if (!order.isLive &&
-              !order.closed &&
-              order.status != OrderStatus.ready)
+          if (!order.isLive && order.status == OrderStatus.pending)
             OutlinedButton(
-              onPressed: () => PreviewOrders.instance.advance(order),
+              onPressed: () => PreviewOrders.instance.accept(order),
               child: const Text('Preview next status'),
             ),
           if (order.status == OrderStatus.pending)

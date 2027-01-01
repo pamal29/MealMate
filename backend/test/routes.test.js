@@ -12,12 +12,29 @@ const dbPath = require.resolve('../src/config/db');
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   query: async (sql, values) => {
     queries.push({ sql, values });
+    if (/set photo_url/i.test(sql)) return { rows: [{ id: values[1], photo_url: values[0] }] };
+    if (/set is_deleted/i.test(sql)) return { rows: [{ id: values[0] }] };
+    if (/select photo_url from menu_items/i.test(sql)) return { rows: values[0] === ITEM_ID ? [{ photo_url: 'https://supabase.test/avatars/old.png' }] : [] };
     if (/update menu_items/i.test(sql)) return { rows: [{ id: values[4], is_available: values[3] }] };
-    if (/delete from menu_items/i.test(sql)) return { rows: [{ id: values[0] }] };
     if (/from menu_items/i.test(sql)) return { rows: [] };
+    if (/set rating = \$1/i.test(sql)) return { rows: values[1] === ITEM_ID ? [{ id: values[1], shop_id: SHOP_ID, rating: values[0] }] : [] };
+    if (/from favourites/i.test(sql)) return { rows: [{ shop_id: SHOP_ID }] };
     if (/from shops/i.test(sql)) return { rows: [shop] };
     return { rows: [] };
   },
+}};
+
+process.env.SUPABASE_URL = 'https://supabase.test';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
+const uploads = [];
+const removed = [];
+const supabasePath = require.resolve('@supabase/supabase-js');
+require.cache[supabasePath] = { id: supabasePath, filename: supabasePath, loaded: true, exports: {
+  createClient: () => ({ storage: { from: (bucket) => ({
+    upload: async (path) => { uploads.push(path); return { error: null }; },
+    getPublicUrl: (path) => ({ data: { publicUrl: `https://supabase.test/${bucket}/${path}` } }),
+    remove: async (paths) => { removed.push(...paths); return { error: null }; },
+  }) } }),
 }};
 const app = require('../src/app');
 
@@ -108,4 +125,54 @@ test('owners can delete a menu item', () => withServer(async (base) => {
   });
   assert.equal(res.status, 200);
   assert.equal((await res.json()).message, 'Item deleted successfully');
+}));
+
+test('owners can add photos to their shop and menu items', () => withServer(async (base) => {
+  const send = (path, { role = 'shop_owner', type = 'image/png' } = {}) => {
+    const body = new FormData();
+    if (type) body.append('photo', new Blob(['image'], { type }), 'photo');
+    return fetch(`${base}${path}`, { method: 'PUT', headers: { Authorization: bearer(role) }, body });
+  };
+
+  const item = await send(`/menu/${ITEM_ID}/photo`);
+  assert.equal(item.status, 200);
+  assert.match(uploads[0], new RegExp(`^menu/${ITEM_ID}/\\d+\\.png$`));
+  assert.equal((await item.json()).photo_url, `https://supabase.test/avatars/${uploads[0]}`);
+  // The photo it replaces is deleted.
+  assert.deepEqual(removed, ['old.png']);
+
+  assert.equal((await send('/shops/mine/photo')).status, 200);
+  assert.match(uploads[1], new RegExp(`^shops/${SHOP_ID}/`));
+
+  assert.equal((await send(`/menu/${SHOP_ID}/photo`)).status, 404);
+  assert.equal((await send('/shops/mine/photo', { type: 'text/plain' })).status, 400);
+  assert.equal((await send('/shops/mine/photo', { type: null })).status, 400);
+  assert.equal((await send('/shops/mine/photo', { role: 'student' })).status, 403);
+  assert.equal(uploads.length, 2);
+}));
+
+test('students can rate collected orders and keep favourite shops', () => withServer(async (base) => {
+  const send = (method, path, { role = 'student', body } = {}) => fetch(`${base}${path}`, {
+    method,
+    headers: { Authorization: bearer(role), 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  const rate = (rating, id = ITEM_ID, role) =>
+    send('PATCH', `/orders/${id}/rating`, { role, body: { rating } });
+
+  queries.length = 0;
+  const rated = await rate(4);
+  assert.equal(rated.status, 200);
+  assert.deepEqual(await rated.json(), { order: { id: ITEM_ID, rating: 4 } });
+  assert.match(queries.find(q => /set rating = \$1/i.test(q.sql)).sql, /'accepted'[\s\S]*pickup_time <= now/);
+  assert.ok(queries.some(q => /update shops/i.test(q.sql) && q.values[0] === SHOP_ID));
+  for (const bad of [0, 6, 2.5, '4', undefined]) assert.equal((await rate(bad)).status, 400);
+  assert.equal((await rate(4, SHOP_ID)).status, 404);
+  assert.equal((await rate(4, ITEM_ID, 'shop_owner')).status, 403);
+
+  assert.deepEqual(await (await send('GET', '/favourites')).json(), { shop_ids: [SHOP_ID] });
+  assert.equal((await send('PUT', `/favourites/${SHOP_ID}`)).status, 200);
+  assert.equal((await send('DELETE', `/favourites/${SHOP_ID}`)).status, 200);
+  assert.equal((await send('PUT', '/favourites/nope')).status, 400);
+  assert.equal((await send('GET', '/favourites', { role: 'shop_owner' })).status, 403);
 }));

@@ -34,3 +34,25 @@ alter table devices enable row level security;
 -- Menu categories: items that already exist go under Other
 alter table menu_items add column if not exists category text not null
   default 'Other' check (category in ('Rice & Curry', 'Short Eats', 'Beverages', 'Other'));
+
+-- Order statuses are pending, accepted and cancelled; the later steps were removed
+update orders set status = 'accepted'
+  where status::text in ('preparing', 'ready', 'collected');
+
+-- Shop and food photos
+alter table shops add column if not exists photo_url text;
+alter table menu_items add column if not exists photo_url text;
+
+-- Deleted menu items are hidden but kept, because past orders refer to them
+alter table menu_items add column if not exists is_deleted boolean not null default false;
+
+-- Ratings that students give an order after pickup
+alter table orders add column if not exists rating smallint check (rating between 1 and 5);
+
+-- Favourite shops
+create table if not exists favourites (
+  user_id uuid not null references users (id) on delete cascade,
+  shop_id uuid not null references shops (id) on delete cascade,
+  primary key (user_id, shop_id)
+);
+alter table favourites enable row level security;

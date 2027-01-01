@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../home_style.dart';
 import '../models/shop.dart';
+import 'photo.dart';
 
 class ShopCard extends StatelessWidget {
   final Shop shop;
@@ -29,16 +30,11 @@ class ShopCard extends StatelessWidget {
                     width: 112,
                     child: Icon(Icons.storefront, color: HomeStyle.muted),
                   )
-                : Image.asset(
+                : Photo(
                     shop.imageAsset,
                     width: MediaQuery.sizeOf(context).width < 350 ? 90 : 112,
                     height: double.infinity,
-                    fit: BoxFit.cover,
-                    semanticLabel: '${shop.name} restaurant',
-                    errorBuilder: (_, _, _) => const SizedBox(
-                      width: 112,
-                      child: Icon(Icons.restaurant, color: HomeStyle.muted),
-                    ),
+                    label: '${shop.name} restaurant',
                   ),
           ),
           const SizedBox(width: 36),

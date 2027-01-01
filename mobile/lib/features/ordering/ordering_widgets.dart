@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../home/home_style.dart';
+import '../home/widgets/photo.dart';
 import 'tray.dart';
 
 class FoodPhoto extends StatelessWidget {
@@ -20,18 +21,7 @@ class FoodPhoto extends StatelessWidget {
               color: HomeStyle.muted,
             ),
           )
-        : Image.asset(
-            item.image!,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            semanticLabel: item.name,
-            errorBuilder: (_, _, _) => SizedBox(
-              width: size,
-              height: size,
-              child: const Icon(Icons.restaurant),
-            ),
-          ),
+        : Photo(item.image!, width: size, height: size, label: item.name),
   );
 }
 

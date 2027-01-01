@@ -60,14 +60,30 @@ class StudentApi {
   static Future<void> cancelOrder(String id) =>
       _send('PATCH', '/api/orders/$id/cancel');
 
+  /// Rates a collected order from 1 to 5.
+  static Future<void> rateOrder(String id, int rating) =>
+      _send('PATCH', '/api/orders/$id/rating', body: {'rating': rating});
+
+  /// The ids of the student's favourite shops.
+  static Future<Set<String>> favourites() async {
+    final data = await _send('GET', '/api/favourites');
+    final ids = data is Map<String, dynamic> ? data['shop_ids'] : null;
+    if (ids is! List) throw const StudentApiException(_unexpected);
+    return ids.whereType<String>().toSet();
+  }
+
+  static Future<void> setFavourite(String shopId, bool favourite) =>
+      _send(favourite ? 'PUT' : 'DELETE', '/api/favourites/$shopId');
+
   static Shop _shop(Map<String, dynamic> json) => Shop(
     id: '${json['id']}',
     name: json['name'] as String? ?? '',
     category: json['category'] as String? ?? '',
     location: json['location'] as String? ?? '',
     rating: double.tryParse('${json['rating']}') ?? 0,
+    ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
     isOpen: json['is_open'] != false,
-    imageAsset: '',
+    imageAsset: json['photo_url'] as String? ?? '',
   );
 
   static FoodItem _item(Map<String, dynamic> json) => FoodItem(
@@ -76,7 +92,7 @@ class StudentApi {
     json['description'] as String? ?? '',
     parseCategory(json['category']),
     parsePrice(json['price']),
-    null,
+    json['photo_url'] as String?,
   );
 
   static const _unexpected =

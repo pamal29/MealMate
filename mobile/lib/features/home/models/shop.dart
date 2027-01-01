@@ -5,6 +5,11 @@ class Shop {
   final String location;
   final bool isOpen;
   final double rating;
+
+  /// How many orders [rating] is based on.
+  final int ratingCount;
+
+  /// A photo bundled with the app or an http address; empty for none.
   final String imageAsset;
   final String preparationTime;
 
@@ -14,6 +19,7 @@ class Shop {
     required this.category,
     required this.location,
     required this.rating,
+    this.ratingCount = 0,
     required this.isOpen,
     required this.imageAsset,
     this.preparationTime = '10–15 mins',

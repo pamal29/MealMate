@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
+const db = require('../config/db');
 
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');
 
@@ -8,13 +9,21 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ message: 'Missing or malformed Authorization header' });
   }
 
+  let payload;
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = { id: payload.id, role: payload.role };
-    next();
+    payload = jwt.verify(token, process.env.JWT_SECRET);
   } catch (err) {
     return res.status(401).json({ message: 'Invalid or expired token' });
   }
+
+  // Tokens last for days, so check that an admin has not deactivated the account.
+  const { rows } = await db.query('SELECT is_active FROM users WHERE id = $1', [payload.id]);
+  if (rows[0]?.is_active === false) {
+    return res.status(401).json({ message: 'This account has been deactivated' });
+  }
+
+  req.user = { id: payload.id, role: payload.role };
+  next();
 }
 
 function requireRole(...allowedRoles) {
