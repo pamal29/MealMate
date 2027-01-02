@@ -54,13 +54,124 @@ const sampleMenu = [
   ),
 ];
 
+// Illustrative preview menus; these are not live shop listings.
+const _sampleMenusByShopId = {
+  '4': [
+    FoodItem(
+      'uvindu-chicken-rice',
+      'Chicken Curry Rice',
+      'Steamed rice with chicken curry and vegetable sides',
+      'Rice & Curry',
+      480,
+      'assets/food/rice.jpg',
+    ),
+    FoodItem(
+      'uvindu-egg-rice',
+      'Egg Curry Rice',
+      'Steamed rice served with egg curry and dhal',
+      'Rice & Curry',
+      450,
+      'assets/food/rice.jpg',
+    ),
+    FoodItem(
+      'uvindu-vegetable-rice',
+      'Vegetable Rice & Curry',
+      'Steamed rice with vegetable curry and dhal',
+      'Rice & Curry',
+      420,
+      'assets/food/rice.jpg',
+    ),
+  ],
+  '5': [
+    FoodItem(
+      'dayashanthi-fish-rice',
+      'Fish Curry Rice',
+      'Steamed rice with fish curry and seasonal sides',
+      'Rice & Curry',
+      550,
+      'assets/food/rice.jpg',
+    ),
+    FoodItem(
+      'dayashanthi-chicken-rice',
+      'Chicken Rice & Curry',
+      'Steamed rice served with chicken curry and vegetables',
+      'Rice & Curry',
+      480,
+      'assets/food/rice.jpg',
+    ),
+    FoodItem(
+      'dayashanthi-dhal-rice',
+      'Dhal & Vegetable Rice',
+      'Rice with dhal, vegetable curry and sambol',
+      'Rice & Curry',
+      420,
+      'assets/food/rice.jpg',
+    ),
+  ],
+  '6': [
+    FoodItem(
+      'resto-special-rice',
+      'Resto Special Rice & Curry',
+      'Steamed rice with chicken curry and mixed vegetables',
+      'Rice & Curry',
+      550,
+      'assets/food/rice.jpg',
+    ),
+    FoodItem(
+      'resto-egg-rice',
+      'Egg Curry Rice',
+      'Steamed rice served with egg curry and dhal',
+      'Rice & Curry',
+      450,
+      'assets/food/rice.jpg',
+    ),
+    FoodItem(
+      'resto-vegetable-rice',
+      'Mixed Vegetable Rice & Curry',
+      'Rice with mixed vegetable curry and dhal',
+      'Rice & Curry',
+      420,
+      'assets/food/rice.jpg',
+    ),
+  ],
+  '7': [
+    FoodItem(
+      'dotcom-chicken-rice',
+      'DotCom Chicken Curry Rice',
+      'Steamed rice with chicken curry and sides',
+      'Rice & Curry',
+      480,
+      'assets/food/rice.jpg',
+    ),
+    FoodItem(
+      'dotcom-fish-rice',
+      'Fish Rice & Curry',
+      'Steamed rice served with fish curry and vegetables',
+      'Rice & Curry',
+      550,
+      'assets/food/rice.jpg',
+    ),
+    FoodItem(
+      'dotcom-egg-rice',
+      'Egg Curry Rice',
+      'Rice with egg curry, dhal and vegetables',
+      'Rice & Curry',
+      450,
+      'assets/food/rice.jpg',
+    ),
+  ],
+};
+
 class Tray extends ChangeNotifier {
   Shop shop;
 
   /// True for a real shop: the menu comes from the API and the order is
   /// sent to the backend.
   final bool live;
-  Tray(this.shop, {this.live = false}) : menu = live ? const [] : sampleMenu;
+  Tray(this.shop, {this.live = false})
+    : menu = live
+          ? const []
+          : (_sampleMenusByShopId[shop.id] ?? sampleMenu);
   List<FoodItem> menu;
   final Map<String, int> _quantities = {};
 

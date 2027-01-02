@@ -62,7 +62,7 @@ const mockShops = [
     location: 'TODO: real data', // TODO: real data
     rating: 0.0, // TODO: real data
     ratingCount: 0, // TODO: real data
-    isOpen: false, // TODO: real data
+    isOpen: true, // TODO: real data
     imageAsset: 'assets/shops/royal-box.jpg',
   ),
   Shop(
@@ -72,7 +72,7 @@ const mockShops = [
     location: 'TODO: real data', // TODO: real data
     rating: 0.0, // TODO: real data
     ratingCount: 0, // TODO: real data
-    isOpen: false, // TODO: real data
+    isOpen: true, // TODO: real data
     imageAsset: 'assets/shops/eat-art.jpg',
   ),
   Shop(
@@ -82,7 +82,7 @@ const mockShops = [
     location: 'TODO: real data', // TODO: real data
     rating: 0.0, // TODO: real data
     ratingCount: 0, // TODO: real data
-    isOpen: false, // TODO: real data
+    isOpen: true, // TODO: real data
     imageAsset: 'assets/shops/shan-food-cabin.jpg',
   ),
   Shop(
@@ -92,7 +92,7 @@ const mockShops = [
     location: 'TODO: real data', // TODO: real data
     rating: 0.0, // TODO: real data
     ratingCount: 0, // TODO: real data
-    isOpen: false, // TODO: real data
+    isOpen: true, // TODO: real data
     imageAsset: 'assets/shops/royal-box.jpg',
   ),
 ];

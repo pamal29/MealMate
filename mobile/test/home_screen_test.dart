@@ -62,6 +62,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('New rice shops can add menu items in preview', (tester) async {
+    tester.view.physicalSize = const Size(390, 1076);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(home: HomeScreen(isPreview: true)),
+    );
+    await tester.pumpAndSettle();
+
+    for (final (name, item, price) in const [
+      ('Uvindu Foods', 'Chicken Curry Rice', 480),
+      ('Dayashanthi Hotel', 'Fish Curry Rice', 550),
+      ('Resto', 'Resto Special Rice & Curry', 550),
+      ('DotCom', 'DotCom Chicken Curry Rice', 480),
+    ]) {
+      await tester.enterText(find.byType(TextField), name);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShopCard), findsOneWidget);
+      await tester.tap(find.text('View'));
+      await tester.pumpAndSettle();
+      expect(find.text(name), findsOneWidget);
+      await tester.tap(find.byTooltip('Add $item'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 Item in Tray • LKR $price'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Search, category filters, details and navigation work', (
     tester,
   ) async {
