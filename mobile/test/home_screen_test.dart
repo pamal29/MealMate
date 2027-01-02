@@ -97,9 +97,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Explore shops'), findsOneWidget);
     expect(find.byType(ShopCard), findsNWidgets(3));
+    await tester.tap(find.text('Short Eats'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'no such shop');
     await tester.pumpAndSettle();
-    expect(find.text('No matching shops'), findsOneWidget);
+    expect(find.text('No shops found'), findsOneWidget);
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShopCard), findsNWidgets(3));
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.widgetWithText(ChoiceChip, 'All'),
+          )
+          .selected,
+      isTrue,
+    );
     await tester.tap(find.text('Orders'));
     await tester.pumpAndSettle();
     expect(find.text('Active 3'), findsOneWidget);

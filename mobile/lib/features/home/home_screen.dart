@@ -275,17 +275,25 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (shops.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(32),
+          Padding(
+            padding: const EdgeInsets.all(32),
             child: Column(
               children: [
-                Icon(Icons.search_off, color: HomeStyle.muted, size: 36),
-                SizedBox(height: 12),
-                Text('No matching shops'),
-                SizedBox(height: 8),
-                Text(
+                const Icon(Icons.search_off, color: HomeStyle.muted, size: 36),
+                const SizedBox(height: 12),
+                const Text('No shops found'),
+                const SizedBox(height: 8),
+                const Text(
                   'Try another search or category.',
                   style: TextStyle(color: HomeStyle.muted),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _search.clear();
+                    _selected = 'All';
+                  }),
+                  child: const Text('Clear filters'),
                 ),
               ],
             ),
