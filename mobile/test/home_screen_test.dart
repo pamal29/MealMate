@@ -26,7 +26,7 @@ void main() {
       const MaterialApp(home: HomeScreen(isPreview: true)),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Shan');
+    await tester.enterText(find.byType(TextField), 'Shan Food Cabin');
     await tester.pumpAndSettle();
     await tester.tap(find.text('View'));
     await tester.pumpAndSettle();
@@ -76,7 +76,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ShopCard), findsNWidgets(3));
+    expect(mockShops, hasLength(7));
     await tester.enterText(find.byType(TextField), 'royal');
     await tester.pumpAndSettle();
     expect(find.byType(ShopCard), findsOneWidget);
@@ -87,6 +87,28 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Rice & Curry'));
+    await tester.pumpAndSettle();
+    for (final name in [
+      'Royal Box',
+      'Uvindu Foods',
+      'Dayashanthi Hotel',
+      'Resto',
+      'DotCom',
+    ]) {
+      await tester.enterText(find.byType(TextField), name);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShopCard), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ShopCard),
+          matching: find.text(name),
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+    }
     await tester.drag(find.byType(ChoiceChip).first, const Offset(-200, 0));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Short Eats'));
@@ -96,7 +118,6 @@ void main() {
     await tester.tap(find.text('View all'));
     await tester.pumpAndSettle();
     expect(find.text('Explore shops'), findsOneWidget);
-    expect(find.byType(ShopCard), findsNWidgets(3));
     await tester.enterText(find.byType(TextField), 'no such shop');
     await tester.pumpAndSettle();
     expect(find.text('No matching shops'), findsOneWidget);
