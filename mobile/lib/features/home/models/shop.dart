@@ -55,4 +55,44 @@ const mockShops = [
     isOpen: true,
     imageAsset: 'assets/shops/eat-art.jpg',
   ),
+  Shop(
+    id: '4',
+    name: 'Uvindu Foods',
+    category: 'Rice & Curry',
+    location: 'TODO: real data', // TODO: real data
+    rating: 0.0, // TODO: real data
+    ratingCount: 0, // TODO: real data
+    isOpen: false, // TODO: real data
+    imageAsset: 'assets/shops/royal-box.jpg',
+  ),
+  Shop(
+    id: '5',
+    name: 'Dayashanthi Hotel',
+    category: 'Rice & Curry',
+    location: 'TODO: real data', // TODO: real data
+    rating: 0.0, // TODO: real data
+    ratingCount: 0, // TODO: real data
+    isOpen: false, // TODO: real data
+    imageAsset: 'assets/shops/eat-art.jpg',
+  ),
+  Shop(
+    id: '6',
+    name: 'Resto',
+    category: 'Rice & Curry',
+    location: 'TODO: real data', // TODO: real data
+    rating: 0.0, // TODO: real data
+    ratingCount: 0, // TODO: real data
+    isOpen: false, // TODO: real data
+    imageAsset: 'assets/shops/shan-food-cabin.jpg',
+  ),
+  Shop(
+    id: '7',
+    name: 'DotCom',
+    category: 'Rice & Curry',
+    location: 'TODO: real data', // TODO: real data
+    rating: 0.0, // TODO: real data
+    ratingCount: 0, // TODO: real data
+    isOpen: false, // TODO: real data
+    imageAsset: 'assets/shops/royal-box.jpg',
+  ),
 ];
