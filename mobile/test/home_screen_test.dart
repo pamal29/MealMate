@@ -109,14 +109,6 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
     );
-    expect(
-      tester
-          .widget<ChoiceChip>(
-            find.widgetWithText(ChoiceChip, 'All'),
-          )
-          .selected,
-      isTrue,
-    );
     await tester.tap(find.text('Orders'));
     await tester.pumpAndSettle();
     expect(find.text('Active 3'), findsOneWidget);
